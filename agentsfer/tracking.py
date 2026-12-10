@@ -289,6 +289,11 @@ class ExperimentTracker:
         record["failure_type"] = type(error).__name__
         self._save(record)
 
+    def get_run_record(self, run_id: str) -> dict[str, Any]:
+        """Read one persisted run record by its UUID for audit/report generation."""
+
+        return self._read(RunHandle(run_id=run_id))
+
     def _record_path(self, handle: RunHandle) -> Path:
         try:
             parsed = uuid.UUID(handle.run_id)
@@ -302,6 +307,8 @@ class ExperimentTracker:
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise TrackingError(f"Cannot read experiment run {handle.run_id}") from exc
+        if not isinstance(record, dict):
+            raise TrackingError(f"Experiment run {handle.run_id} is not a JSON object")
         if record.get("run_id") != handle.run_id:
             raise TrackingError("Experiment record identity does not match handle")
         return record

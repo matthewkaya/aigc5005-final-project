@@ -50,6 +50,8 @@ Runtime Python packages are pinned in `requirements.txt`; development tools are 
 
 `agentsfer.registry.VersionedModelRegistry` writes immutable sequential versions under `registry/` as `v0001`, `v0002`, and so on. Classical single-file artifacts and multi-file Hugging Face bundles are supported. Every bundle has JSON metadata and a SHA-256 manifest; `load_verified(version, deserializer)` verifies every file before invoking the deserializer. Always select a version explicitly. The default total bundle limit is 90 MiB to stay below common repository file limits. Registry artifact storage is enabled in `configs/base.yaml`; keep generated artifacts within this limit and review them before adding them to Git.
 
+`agentsfer.card.ModelCardGenerator` creates `registry/model_cards/vNNNN.md` from checksum-verified registry metadata and the matching successful JSON experiment record. Cards include intended use, model, data, results, and limits; absent results are labeled “Not recorded.” Existing cards are never replaced, and the versioned registry files remain unchanged.
+
 ## Data and model policy
 
 The Hub declares Apache-2.0 for the generated documents; source database licenses are listed in the dataset card. Fetch pinned Parquet shards only, project the required columns, and cache outside the repository. Ignore raw datasets, secrets, and caches. Only `file_content` may be used as model input. Do not inspect the test split or use test scores during model development or selection. Registry artifacts are limited to 90 MiB per complete model bundle and must be reviewed before they are added to Git.

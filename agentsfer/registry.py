@@ -201,16 +201,17 @@ class VersionedModelRegistry:
                 "metrics": safe_metrics,
                 "library_versions": safe_versions,
             }
+            metadata_bytes = (
+                json.dumps(metadata, sort_keys=True, indent=2, allow_nan=False) + "\n"
+            ).encode("utf-8")
             manifest = {
                 "schema_version": 1,
                 "algorithm": "sha256",
+                "metadata_sha256": hashlib.sha256(metadata_bytes).hexdigest(),
                 "total_size_bytes": total_bytes,
                 "files": manifest_files,
             }
-            (temp_dir / "metadata.json").write_text(
-                json.dumps(metadata, sort_keys=True, indent=2, allow_nan=False) + "\n",
-                encoding="utf-8",
-            )
+            (temp_dir / "metadata.json").write_bytes(metadata_bytes)
             (temp_dir / "manifest.json").write_text(
                 json.dumps(manifest, sort_keys=True, indent=2, allow_nan=False) + "\n",
                 encoding="utf-8",
@@ -241,8 +242,28 @@ class VersionedModelRegistry:
             raise ArtifactIntegrityError(
                 f"Metadata is corrupted for model version {version}"
             ) from exc
+        if not isinstance(metadata, dict):
+            raise ArtifactIntegrityError(f"Metadata is not an object for model version {version}")
         if metadata.get("version") != version:
             raise ArtifactIntegrityError(f"Metadata version does not match {version}")
+        manifest_path = version_dir / "manifest.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ArtifactIntegrityError(
+                f"Manifest is unreadable for model version {version}"
+            ) from exc
+        if not isinstance(manifest, dict):
+            raise ArtifactIntegrityError(f"Manifest is not an object for model version {version}")
+        expected_digest = manifest.get("metadata_sha256")
+        if not isinstance(expected_digest, str) or not _SHA256_PATTERN.fullmatch(expected_digest):
+            raise ArtifactIntegrityError(
+                f"Metadata checksum is invalid for model version {version}"
+            )
+        if hashlib.sha256(path.read_bytes()).hexdigest() != expected_digest:
+            raise ArtifactIntegrityError(
+                f"Metadata integrity check failed for model version {version}"
+            )
         return metadata
 
     def verify(self, version: str) -> dict[str, Path]:
@@ -258,8 +279,20 @@ class VersionedModelRegistry:
             raise ArtifactIntegrityError(
                 f"Manifest is corrupted for model version {version}"
             ) from exc
+        if not isinstance(manifest, dict):
+            raise ArtifactIntegrityError(f"Manifest is not an object for model version {version}")
         if manifest.get("algorithm") != "sha256" or not isinstance(manifest.get("files"), dict):
             raise ArtifactIntegrityError(f"Invalid artifact manifest for model version {version}")
+        metadata_path = version_dir / "metadata.json"
+        metadata_digest = manifest.get("metadata_sha256")
+        if not metadata_path.is_file() or not isinstance(metadata_digest, str):
+            raise ArtifactNotFoundError(f"Metadata is missing for model version {version}")
+        if not _SHA256_PATTERN.fullmatch(metadata_digest):
+            raise ArtifactIntegrityError(f"Invalid metadata checksum for model version {version}")
+        if hashlib.sha256(metadata_path.read_bytes()).hexdigest() != metadata_digest:
+            raise ArtifactIntegrityError(
+                f"Metadata integrity check failed for model version {version}"
+            )
         artifact_root = version_dir / "artifacts"
         verified: dict[str, Path] = {}
         total_size = 0
