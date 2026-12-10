@@ -1,4 +1,4 @@
-# CPU PyTorch is resolved from the official PyTorch CPU wheel index below.
+# Platform-specific wheels are pinned for Python 3.12; see README's support matrix.
 --extra-index-url https://download.pytorch.org/whl/cpu
 datasets==5.2.0
 gradio==6.33.0
@@ -9,5 +9,8 @@ pyarrow==26.0.1
 PyYAML==6.0.4
 safetensors==0.8.0
 scikit-learn==1.10.0
-torch==2.9.1+cpu
+torch==2.9.1+cpu; python_version == "3.12" and sys_platform == "linux" and platform_machine == "x86_64"
+torch==2.9.1+cpu; python_version == "3.12" and sys_platform == "linux" and platform_machine == "aarch64"
+torch==2.9.1+cpu; python_version == "3.12" and sys_platform == "win32" and platform_machine == "AMD64"
+torch==2.9.1; python_version == "3.12" and sys_platform == "darwin" and platform_machine == "arm64"
 transformers==5.27.0

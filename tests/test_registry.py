@@ -131,6 +131,32 @@ def test_rejects_unsupported_artifact_type(
         _register(registry, _artifact(tmp_path), kind=artifact_type)
 
 
+@pytest.mark.parametrize(
+    "metrics",
+    [
+        {"macro_f1": 1.01},
+        {"loss": -0.1},
+        {"latency_per_document_ms": -1.0},
+        {"macro_f1": float("nan")},
+        {"accuracy": float("inf")},
+    ],
+)
+def test_rejects_invalid_metric_semantics(
+    registry: VersionedModelRegistry, tmp_path: Path, metrics: dict
+) -> None:
+    with pytest.raises(RegistryError):
+        registry.register(
+            artifacts=_artifact(tmp_path),
+            artifact_type="classical",
+            model_name="classifier",
+            experiment_id="00000000-0000-4000-8000-000000000001",
+            model_settings={},
+            dataset_fingerprint="dataset-hash",
+            metrics=metrics,
+            library_versions={},
+        )
+
+
 def test_rejects_oversized_artifact_without_publishing_partial_version(
     tmp_path: Path,
 ) -> None:
@@ -204,3 +230,146 @@ def test_registered_files_are_read_only(registry: VersionedModelRegistry, tmp_pa
     version = _register(registry, _artifact(tmp_path))
     stored = registry.root / version / "artifacts" / "pipeline.joblib"
     assert stored.stat().st_mode & 0o222 == 0
+
+
+def _register_external(
+    registry: VersionedModelRegistry,
+    *,
+    repo_id: str = "team/lightweight-document-model",
+    revision: str = "a" * 40,
+    files: dict | None = None,
+) -> str:
+    return registry.register_external_huggingface(
+        repo_id=repo_id,
+        revision=revision,
+        files=files
+        or {
+            "config.json": {
+                "size_bytes": 12,
+                "sha256": hashlib.sha256(b"model-config").hexdigest(),
+            },
+            "model.safetensors": {
+                "size_bytes": 1_500_000_000,
+                "sha256": "b" * 64,
+            },
+        },
+        model_name="lightweight_huggingface",
+        experiment_id="00000000-0000-4000-8000-000000000042",
+        model_settings={"max_length": 256},
+        dataset_fingerprint="sha256:dataset-0123456789",
+        metrics={"macro_f1": 0.87},
+        library_versions={"transformers": "5.27.0"},
+    )
+
+
+def test_external_huggingface_contract_pins_revision_and_allows_large_model_metadata(
+    registry: VersionedModelRegistry,
+) -> None:
+    version = _register_external(registry)
+
+    metadata = registry.metadata(version)
+    assert version == "v0001"
+    assert metadata["artifact_type"] == "huggingface_external"
+    assert metadata["external_model"]["revision"] == "a" * 40
+    assert registry.verify(version) == {}
+    assert (registry.root / version / "external_reference.json").is_file()
+    assert not (registry.root / version / "artifacts").exists()
+
+
+@pytest.mark.parametrize(
+    ("repo_id", "revision", "filename", "digest"),
+    [
+        ("owner/repo", "main", "weights.bin", "a" * 64),
+        ("owner/repo", "a" * 40, "../weights.bin", "a" * 64),
+        ("owner/repo", "a" * 40, "weights.bin", "not-a-digest"),
+        ("bad repo", "a" * 40, "weights.bin", "a" * 64),
+    ],
+)
+def test_external_registration_rejects_unpinned_or_unsafe_references(
+    registry: VersionedModelRegistry,
+    repo_id: str,
+    revision: str,
+    filename: str,
+    digest: str,
+) -> None:
+    with pytest.raises(RegistryError):
+        _register_external(
+            registry,
+            repo_id=repo_id,
+            revision=revision,
+            files={filename: {"size_bytes": 1_500_000_000, "sha256": digest}},
+        )
+
+
+def test_external_loader_resolves_exact_revision_and_verifies_before_deserialization(
+    registry: VersionedModelRegistry, tmp_path: Path
+) -> None:
+    config_bytes = b"model-config"
+    weights = b"actual verified weights"
+    expected = {
+        "config.json": {
+            "size_bytes": len(config_bytes),
+            "sha256": hashlib.sha256(config_bytes).hexdigest(),
+        },
+        "model.safetensors": {
+            "size_bytes": len(weights),
+            "sha256": hashlib.sha256(weights).hexdigest(),
+        },
+    }
+    version = _register_external(registry, files=expected)
+    snapshot = tmp_path / "snapshot"
+    snapshot.mkdir()
+    (snapshot / "config.json").write_bytes(config_bytes)
+    (snapshot / "model.safetensors").write_bytes(weights)
+    resolver_calls = []
+    deserializer_calls = []
+
+    def resolver(repo_id: str, revision: str, filenames: tuple[str, ...]) -> Path:
+        resolver_calls.append((repo_id, revision, filenames))
+        return snapshot
+
+    result = registry.load_external_verified(
+        version,
+        resolver,
+        lambda path: deserializer_calls.append(path) or path,
+    )
+
+    assert resolver_calls == [
+        (
+            "team/lightweight-document-model",
+            "a" * 40,
+            ("config.json", "model.safetensors"),
+        )
+    ]
+    assert result == snapshot
+    assert deserializer_calls == [snapshot]
+
+
+def test_external_integrity_failure_blocks_deserialization(
+    registry: VersionedModelRegistry, tmp_path: Path
+) -> None:
+    expected = {
+        "model.safetensors": {"size_bytes": 4, "sha256": hashlib.sha256(b"safe").hexdigest()}
+    }
+    version = _register_external(registry, files=expected)
+    snapshot = tmp_path / "snapshot"
+    snapshot.mkdir()
+    (snapshot / "model.safetensors").write_bytes(b"evil")
+    called = False
+
+    def deserialize(path: Path) -> Path:
+        nonlocal called
+        called = True
+        return path
+
+    with pytest.raises(ArtifactIntegrityError, match="integrity check failed"):
+        registry.load_external_verified(version, lambda *_: snapshot, deserialize)
+    assert called is False
+
+
+def test_external_models_cannot_use_the_local_deserializer_api(
+    registry: VersionedModelRegistry,
+) -> None:
+    version = _register_external(registry)
+    with pytest.raises(RegistryError, match="load_external_verified"):
+        registry.load_verified(version, lambda path: path)

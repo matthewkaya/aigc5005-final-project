@@ -95,6 +95,58 @@ def test_repeated_seeds_create_distinct_experiments(tracker: ExperimentTracker) 
     assert {json.loads(path.read_text())["random_seed"] for path in records} == {17, 42, 73}
 
 
+def test_allows_legitimate_model_parameters_and_latency_metrics(tracker: ExperimentTracker) -> None:
+    handle = tracker.start_run(
+        model_name="lightweight_huggingface",
+        hyperparameters={
+            "max_tokens": 128,
+            "tokenizer": "distilbert-base-uncased",
+            "input_max_length": 256,
+            "lowercase_text": True,
+            "nested": {"max_tokens": 64},
+        },
+        random_seed=42,
+        dataset_fingerprint="sha256:0123456789abcdef",
+        library_versions={"transformers": "5.27.0"},
+    )
+    tracker.complete_run(
+        handle,
+        training_metrics={"macro_f1": 0.82, "loss": 0.37},
+        validation_metrics={"macro_f1": 0.81, "latency_per_document_ms": 12.4},
+        training_duration_seconds=25.0,
+    )
+
+    record = tracker.get_run_record(handle.run_id)
+    assert record["hyperparameters"]["input_max_length"] == 256
+    assert record["hyperparameters"]["tokenizer"] == "distilbert-base-uncased"
+    assert record["validation_metrics"]["latency_per_document_ms"] == 12.4
+
+
+@pytest.mark.parametrize(
+    "sensitive_key",
+    [
+        "raw_document",
+        "document_text",
+        "file_content",
+        "api_key",
+        "access_token",
+        "customer_email",
+        "employee_id",
+        "personal_payload",
+    ],
+)
+def test_recursively_rejects_sensitive_metadata_keys(
+    tracker: ExperimentTracker, sensitive_key: str
+) -> None:
+    with pytest.raises(TrackingError):
+        tracker.start_run(
+            model_name="classifier",
+            hyperparameters={"nested": {sensitive_key: "private-value"}},
+            random_seed=42,
+            dataset_fingerprint="sha256:0123456789abcdef",
+        )
+
+
 @pytest.mark.parametrize(
     ("hyperparameters", "fingerprint"),
     [
@@ -121,6 +173,10 @@ def test_rejects_text_or_secret_like_metadata(
         ({"test_macro_f1": 0.8}, {"macro_f1": 0.8}),
         ({"macro_f1": float("nan")}, {"macro_f1": 0.8}),
         ({"macro_f1": True}, {"macro_f1": 0.8}),
+        ({"macro_f1": 1.01}, {"macro_f1": 0.8}),
+        ({"loss": -0.01}, {"macro_f1": 0.8}),
+        ({"macro_f1": 0.8}, {"latency_per_document_ms": -1.0}),
+        ({"macro_f1": 0.8}, {"latency_per_document_ms": float("inf")}),
     ],
 )
 def test_rejects_invalid_or_test_metrics(
@@ -133,6 +189,18 @@ def test_rejects_invalid_or_test_metrics(
             training_metrics=training,
             validation_metrics=validation,
             training_duration_seconds=1,
+        )
+
+
+@pytest.mark.parametrize("duration", [-1, float("nan"), float("inf")])
+def test_rejects_invalid_training_duration(tracker: ExperimentTracker, duration: float) -> None:
+    handle = _start(tracker)
+    with pytest.raises(TrackingError, match="training_duration_seconds"):
+        tracker.complete_run(
+            handle,
+            training_metrics={"macro_f1": 0.8},
+            validation_metrics={"macro_f1": 0.8},
+            training_duration_seconds=duration,
         )
 
 

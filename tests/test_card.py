@@ -41,7 +41,11 @@ def _register_run(components, *, include_test: bool = False):
     tracker.complete_run(
         run,
         training_metrics={"macro_f1": 0.92},
-        validation_metrics={"macro_f1": 0.86, "accuracy": 0.87},
+        validation_metrics={
+            "macro_f1": 0.86,
+            "accuracy": 0.87,
+            "latency_per_document_ms": 18.4,
+        },
         training_duration_seconds=3.25,
         final_test_metrics={"macro_f1": 0.83} if include_test else None,
         final_selection_complete=include_test,
@@ -55,7 +59,11 @@ def _register_run(components, *, include_test: bool = False):
         experiment_id=run.run_id,
         model_settings={"C": 1.0, "class_weight": "balanced"},
         dataset_fingerprint=DATASET_FINGERPRINT,
-        metrics={"macro_f1": 0.86, "accuracy": 0.87},
+        metrics={
+            "macro_f1": 0.86,
+            "accuracy": 0.87,
+            "latency_per_document_ms": 18.4,
+        },
         library_versions={"scikit-learn": "1.10.0"},
     )
     return version, run
@@ -75,6 +83,7 @@ def test_renders_required_sections_and_actual_recorded_results(components) -> No
     assert '"C": 1.0' in card
     assert "scikit-learn" in card
     assert "0.86" in card
+    assert "latency\\_per\\_document\\_ms" in card
     assert "3.25 seconds" in card
     assert "synthetic/generated business documents" in card
     assert "Not recorded" in card  # test metrics were not supplied
@@ -88,6 +97,49 @@ def test_includes_final_test_metrics_only_when_recorded(components) -> None:
 
     assert "Recorded final test metrics:" in card
     assert r"| macro\_f1 | 0.83 |" in card
+
+
+def test_card_includes_pinned_external_huggingface_artifact_reference(components) -> None:
+    _, tracker, registry, generator, _ = components
+    run = tracker.start_run(
+        model_name="lightweight_huggingface",
+        hyperparameters={"max_tokens": 128, "tokenizer": "distilbert-base-uncased"},
+        random_seed=17,
+        dataset_fingerprint=DATASET_FINGERPRINT,
+        library_versions={"transformers": "5.27.0"},
+    )
+    tracker.complete_run(
+        run,
+        training_metrics={"macro_f1": 0.9},
+        validation_metrics={"macro_f1": 0.88},
+        training_duration_seconds=120.0,
+    )
+    version = registry.register_external_huggingface(
+        repo_id="team/english-document-model",
+        revision="c" * 40,
+        files={
+            "config.json": {
+                "size_bytes": 8_000,
+                "sha256": "d" * 64,
+            },
+            "model.safetensors": {
+                "size_bytes": 2_000_000_000,
+                "sha256": "e" * 64,
+            },
+        },
+        model_name="lightweight_huggingface",
+        experiment_id=run.run_id,
+        model_settings={"max_tokens": 128},
+        dataset_fingerprint=DATASET_FINGERPRINT,
+        metrics={"macro_f1": 0.88},
+        library_versions={"transformers": "5.27.0"},
+    )
+
+    card = generator.render(version)
+
+    assert "**Artifact type:** huggingface\\_external" in card
+    assert "team/english-document-model" in card
+    assert "c" * 40 in card
 
 
 def test_missing_metrics_are_marked_not_inferred(components) -> None:

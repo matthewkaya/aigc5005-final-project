@@ -18,9 +18,63 @@ from pathlib import Path
 from typing import Any
 
 from agentsfer.config import AppConfig
+from agentsfer.contracts import validate_metric_value
 
-_SENSITIVE_KEY = re.compile(
-    r"(?:text|document|prompt|input|password|secret|token|credential|api.?key|user.?input)", re.I
+_SAFE_PARAMETER_KEYS = frozenset(
+    {"max_tokens", "tokenizer", "input_max_length", "lowercase_text", "latency_per_document_ms"}
+)
+_SENSITIVE_KEY_TOKENS = frozenset(
+    {
+        "text",
+        "document",
+        "content",
+        "payload",
+        "prompt",
+        "input",
+        "password",
+        "secret",
+        "credential",
+        "authorization",
+        "token",
+        "email",
+        "phone",
+        "address",
+        "ssn",
+        "iban",
+        "passport",
+        "dob",
+    }
+)
+_SENSITIVE_COMPOUND_KEYS = frozenset(
+    {
+        "raw_text",
+        "raw_document",
+        "source_text",
+        "document_text",
+        "file_content",
+        "document_content",
+        "input_text",
+        "input_document",
+        "input_payload",
+        "user_input",
+        "user_id",
+        "customer_id",
+        "employee_id",
+        "person_name",
+        "user_name",
+        "customer_name",
+        "employee_name",
+        "first_name",
+        "last_name",
+        "email_address",
+        "phone_number",
+        "account_number",
+        "social_security_number",
+        "date_of_birth",
+        "api_key",
+        "access_token",
+        "auth_token",
+    }
 )
 _SECRET_VALUE = re.compile(
     r"(?:bearer\s+\S+|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,})", re.I
@@ -32,12 +86,27 @@ class TrackingError(ValueError):
     """Raised when a run violates tracking, schema, or test-set policy."""
 
 
+def is_sensitive_metadata_key(key: str) -> bool:
+    """Return whether a metadata key could carry document, personal, or secret data."""
+
+    normalized = re.sub(r"[^a-z0-9]+", "_", key.casefold()).strip("_")
+    if normalized in _SAFE_PARAMETER_KEYS:
+        return False
+    if normalized in _SENSITIVE_COMPOUND_KEYS:
+        return True
+    parts = set(normalized.split("_"))
+    return bool(parts & _SENSITIVE_KEY_TOKENS) or (
+        bool(parts & {"person", "user", "customer", "employee"})
+        and bool(parts & {"name", "id", "email", "phone", "address", "dob", "ssn"})
+    )
+
+
 def _utc_now() -> str:
     return datetime.now(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
 def _json_value(value: Any, path: str, *, key: str = "") -> Any:
-    if key and _SENSITIVE_KEY.search(key):
+    if key and is_sensitive_metadata_key(key):
         raise TrackingError(f"Sensitive metadata field is not allowed: {path}")
     if value is None or isinstance(value, (bool, int)):
         return value
@@ -74,15 +143,12 @@ def _metrics(
         raise TrackingError("Test-set metrics are not accepted as training or validation metrics")
     result: dict[str, float] = {}
     for key, value in values.items():
-        if not key.strip() or _SENSITIVE_KEY.search(key):
+        if not key.strip() or is_sensitive_metadata_key(key):
             raise TrackingError(f"Invalid or sensitive metric name: {key!r}")
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-        ):
-            raise TrackingError(f"Metric {key!r} must be a finite number")
-        result[key] = float(value)
+        try:
+            result[key] = validate_metric_value(key, value)
+        except ValueError as exc:
+            raise TrackingError(str(exc)) from exc
     return result
 
 
@@ -250,14 +316,12 @@ class ExperimentTracker:
             raise TrackingError(f"Run {handle.run_id} is already {record['status']}")
         record["training_metrics"] = _metrics(training_metrics, "training_metrics")
         record["validation_metrics"] = _metrics(validation_metrics, "validation_metrics")
-        if (
-            isinstance(training_duration_seconds, bool)
-            or not isinstance(training_duration_seconds, (int, float))
-            or not math.isfinite(training_duration_seconds)
-            or training_duration_seconds < 0
-        ):
-            raise TrackingError("training_duration_seconds must be finite and non-negative")
-        record["training_duration_seconds"] = float(training_duration_seconds)
+        try:
+            record["training_duration_seconds"] = validate_metric_value(
+                "training_duration_seconds", training_duration_seconds
+            )
+        except ValueError as exc:
+            raise TrackingError(str(exc)) from exc
         if library_versions is not None:
             versions = _json_value(library_versions, "library_versions")
             if not isinstance(versions, dict) or any(

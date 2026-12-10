@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -16,6 +17,52 @@ class DataSplit(StrEnum):
     TRAIN = "train"
     VALIDATION = "validation"
     TEST = "test"
+
+
+_CLASSIFICATION_METRIC_TOKENS = frozenset(
+    {
+        "accuracy",
+        "precision",
+        "recall",
+        "f1",
+        "auc",
+        "averageprecision",
+        "sensitivity",
+        "specificity",
+    }
+)
+_NONNEGATIVE_METRIC_TOKENS = frozenset(
+    {"loss", "latency", "duration", "elapsed", "time", "seconds", "ms", "milliseconds"}
+)
+
+
+def validate_metric_value(name: str, value: int | float) -> float:
+    """Validate a numeric metric using the project's documented name semantics.
+
+    Classification scores (accuracy, precision, recall, F1, AUC, sensitivity,
+    specificity) use fractions in [0, 1]. Loss, latency, duration, elapsed-time,
+    and count/support metrics are non-negative. Other diagnostic scalars must be
+    finite but may be signed (for example, a correlation coefficient).
+    """
+
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("metric name must be a non-empty string")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"metric {name!r} must be numeric")
+    try:
+        numeric = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"metric {name!r} must be finite") from exc
+    if not math.isfinite(numeric):
+        raise ValueError(f"metric {name!r} must be finite")
+    tokens = set(re.findall(r"[a-z0-9]+", name.casefold()))
+    if tokens & _CLASSIFICATION_METRIC_TOKENS:
+        if not 0.0 <= numeric <= 1.0:
+            raise ValueError(f"classification score {name!r} must be in [0, 1]")
+    elif tokens & _NONNEGATIVE_METRIC_TOKENS or tokens & {"count", "support", "samples"}:
+        if numeric < 0.0:
+            raise ValueError(f"metric {name!r} must be non-negative")
+    return numeric
 
 
 def _require_nonempty(value: str, field_name: str) -> None:
@@ -272,8 +319,5 @@ class ExperimentResult:
             raise ValueError("metrics must include macro_f1")
         for metric_name, value in copied_metrics.items():
             _require_nonempty(metric_name, "metric name")
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ValueError("metric values must be numeric")
-            if not math.isfinite(value) or not 0.0 <= value <= 1.0:
-                raise ValueError("metric values must be finite and in [0, 1]")
+            validate_metric_value(metric_name, value)
         object.__setattr__(self, "metrics", MappingProxyType(copied_metrics))

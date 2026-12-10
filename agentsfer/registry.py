@@ -14,10 +14,13 @@ from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
 from agentsfer.config import AppConfig
+from agentsfer.contracts import validate_metric_value
 from agentsfer.tracking import _json_value
 
 _VERSION_PATTERN = re.compile(r"^v(\d{4,})$")
 _SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+_HUB_REVISION_PATTERN = re.compile(r"^[0-9a-f]{40}$")
+_HUB_REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 MAX_ARTIFACT_BYTES = 90 * 1024 * 1024
 _CHUNK_BYTES = 1024 * 1024
 T = TypeVar("T")
@@ -141,11 +144,12 @@ class VersionedModelRegistry:
         safe_settings = _safe_metadata(model_settings, "model_settings")
         safe_metrics = _safe_metadata(metrics, "metrics")
         safe_versions = _safe_metadata(library_versions, "library_versions")
-        if any(
-            not isinstance(value, (int, float)) or isinstance(value, bool)
-            for value in safe_metrics.values()
-        ):
-            raise RegistryError("metrics values must be numeric aggregate metrics")
+        try:
+            safe_metrics = {
+                name: validate_metric_value(name, value) for name, value in safe_metrics.items()
+            }
+        except ValueError as exc:
+            raise RegistryError(f"Invalid aggregate metric: {exc}") from exc
         if any(not isinstance(value, str) for value in safe_versions.values()):
             raise RegistryError("library_versions values must be strings")
         files = self._normalize_sources(artifacts)
@@ -207,11 +211,147 @@ class VersionedModelRegistry:
             manifest = {
                 "schema_version": 1,
                 "algorithm": "sha256",
+                "artifact_mode": "local",
                 "metadata_sha256": hashlib.sha256(metadata_bytes).hexdigest(),
                 "total_size_bytes": total_bytes,
                 "files": manifest_files,
             }
             (temp_dir / "metadata.json").write_bytes(metadata_bytes)
+            (temp_dir / "manifest.json").write_text(
+                json.dumps(manifest, sort_keys=True, indent=2, allow_nan=False) + "\n",
+                encoding="utf-8",
+            )
+            if destination.exists():
+                raise RegistryError(f"Refusing to overwrite existing model version {version}")
+            for item in temp_dir.rglob("*"):
+                item.chmod(0o444 if item.is_file() else 0o555)
+            temp_dir.chmod(0o555)
+            os.rename(temp_dir, destination)
+            temp_dir = None
+            return version
+        finally:
+            if temp_dir is not None:
+                shutil.rmtree(temp_dir, ignore_errors=True)
+            lock_path.unlink(missing_ok=True)
+
+    def register_external_huggingface(
+        self,
+        *,
+        repo_id: str,
+        revision: str,
+        files: Mapping[str, Mapping[str, Any]],
+        model_name: str,
+        experiment_id: str,
+        model_settings: Mapping[str, Any],
+        dataset_fingerprint: str,
+        metrics: Mapping[str, float],
+        library_versions: Mapping[str, str],
+    ) -> str:
+        """Register an immutable Hub reference and expected per-file SHA-256 digests.
+
+        Model bytes remain in the Hub/cache and are not copied into this repository.
+        ``files`` maps safe Hub-relative paths to ``sha256`` and ``size_bytes`` metadata.
+        Integrity is checked against resolved files before external deserialization.
+        """
+
+        if not isinstance(repo_id, str) or not _HUB_REPOSITORY_PATTERN.fullmatch(repo_id):
+            raise RegistryError("repo_id must use the Hugging Face owner/name format")
+        if not isinstance(revision, str) or not _HUB_REVISION_PATTERN.fullmatch(revision):
+            raise RegistryError("revision must be a pinned 40-character Hub commit hash")
+        if not isinstance(files, Mapping) or not files:
+            raise RegistryError("External model files must include path, SHA-256, and size entries")
+        expected_files: dict[str, dict[str, Any]] = {}
+        for name, details in files.items():
+            safe_name = _safe_relative_path(name).as_posix()
+            if not isinstance(details, Mapping):
+                raise RegistryError(f"External file metadata must be a mapping: {safe_name}")
+            digest = details.get("sha256")
+            size = details.get("size_bytes")
+            if not isinstance(digest, str) or not _SHA256_PATTERN.fullmatch(digest):
+                raise RegistryError(f"External file requires a lowercase SHA-256: {safe_name}")
+            if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+                raise RegistryError(
+                    f"External file size must be a non-negative integer: {safe_name}"
+                )
+            expected_files[safe_name] = {"sha256": digest, "size_bytes": size}
+        for field, value in (
+            ("model_name", model_name),
+            ("experiment_id", experiment_id),
+            ("dataset_fingerprint", dataset_fingerprint),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise RegistryError(f"{field} must be a non-empty string")
+        _safe_metadata({"model_name": model_name}, "model metadata")
+        try:
+            uuid.UUID(experiment_id)
+        except ValueError as exc:
+            raise RegistryError("experiment_id must be a UUID from a tracked run") from exc
+        if len(dataset_fingerprint) > 256 or any(char.isspace() for char in dataset_fingerprint):
+            raise RegistryError("dataset_fingerprint must be a bounded identifier")
+        safe_settings = _safe_metadata(model_settings, "model_settings")
+        safe_metrics = _safe_metadata(metrics, "metrics")
+        try:
+            safe_metrics = {
+                name: validate_metric_value(name, value) for name, value in safe_metrics.items()
+            }
+        except ValueError as exc:
+            raise RegistryError(f"Invalid aggregate metric: {exc}") from exc
+        safe_versions = _safe_metadata(library_versions, "library_versions")
+        if any(not isinstance(value, str) for value in safe_versions.values()):
+            raise RegistryError("library_versions values must be strings")
+
+        external_reference = {
+            "schema_version": 1,
+            "source": "huggingface_hub",
+            "repo_id": repo_id,
+            "revision": revision,
+            "total_size_bytes": sum(entry["size_bytes"] for entry in expected_files.values()),
+            "files": expected_files,
+        }
+        reference_bytes = (
+            json.dumps(external_reference, sort_keys=True, indent=2, allow_nan=False) + "\n"
+        ).encode("utf-8")
+
+        lock_path = self.root / ".registration.lock"
+        try:
+            lock_descriptor = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError as exc:
+            raise RegistryError("Another registry registration is in progress") from exc
+        os.close(lock_descriptor)
+        temp_dir: Path | None = None
+        try:
+            version = self._next_version()
+            destination = self.root / version
+            temp_dir = self.root / f".{version}.{uuid.uuid4().hex}.tmp"
+            temp_dir.mkdir()
+            (temp_dir / "external_reference.json").write_bytes(reference_bytes)
+            metadata = {
+                "schema_version": 1,
+                "version": version,
+                "registered_at_utc": _utc_now(),
+                "artifact_type": "huggingface_external",
+                "model_name": model_name,
+                "experiment_id": experiment_id,
+                "model_settings": safe_settings,
+                "dataset_revision": self.config.dataset.revision,
+                "dataset_fingerprint": dataset_fingerprint,
+                "metrics": safe_metrics,
+                "library_versions": safe_versions,
+                "external_model": {"repo_id": repo_id, "revision": revision},
+            }
+            metadata_bytes = (
+                json.dumps(metadata, sort_keys=True, indent=2, allow_nan=False) + "\n"
+            ).encode("utf-8")
+            (temp_dir / "metadata.json").write_bytes(metadata_bytes)
+            manifest = {
+                "schema_version": 1,
+                "algorithm": "sha256",
+                "artifact_mode": "external_huggingface",
+                "metadata_sha256": hashlib.sha256(metadata_bytes).hexdigest(),
+                "external_reference_sha256": hashlib.sha256(reference_bytes).hexdigest(),
+                "total_size_bytes": 0,
+                "files": {},
+            }
             (temp_dir / "manifest.json").write_text(
                 json.dumps(manifest, sort_keys=True, indent=2, allow_nan=False) + "\n",
                 encoding="utf-8",
@@ -293,6 +433,44 @@ class VersionedModelRegistry:
             raise ArtifactIntegrityError(
                 f"Metadata integrity check failed for model version {version}"
             )
+        artifact_mode = manifest.get("artifact_mode", "local")
+        if artifact_mode == "external_huggingface":
+            if manifest.get("files") != {} or manifest.get("total_size_bytes") != 0:
+                raise ArtifactIntegrityError(
+                    "External registry manifest must not claim local artifacts"
+                )
+            reference_path = version_dir / "external_reference.json"
+            reference_digest = manifest.get("external_reference_sha256")
+            if not reference_path.is_file() or not isinstance(reference_digest, str):
+                raise ArtifactNotFoundError(f"External reference is missing for {version}")
+            if not _SHA256_PATTERN.fullmatch(reference_digest):
+                raise ArtifactIntegrityError(
+                    f"External reference checksum is invalid for {version}"
+                )
+            if hashlib.sha256(reference_path.read_bytes()).hexdigest() != reference_digest:
+                raise ArtifactIntegrityError(
+                    f"External reference integrity check failed for {version}"
+                )
+            try:
+                reference = json.loads(reference_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise ArtifactIntegrityError(
+                    f"External reference is corrupted for {version}"
+                ) from exc
+            self._validate_external_reference(reference)
+            version_metadata = self.metadata(version)
+            if version_metadata.get(
+                "artifact_type"
+            ) != "huggingface_external" or version_metadata.get("external_model") != {
+                "repo_id": reference["repo_id"],
+                "revision": reference["revision"],
+            }:
+                raise ArtifactIntegrityError(
+                    f"External reference does not match metadata for {version}"
+                )
+            return {}
+        if artifact_mode != "local":
+            raise ArtifactIntegrityError(f"Unsupported artifact mode for model version {version}")
         artifact_root = version_dir / "artifacts"
         verified: dict[str, Path] = {}
         total_size = 0
@@ -339,11 +517,92 @@ class VersionedModelRegistry:
 
         verified = self.verify(version)
         version_dir = self._version_directory(version)
+        if not verified and self.metadata(version).get("artifact_type") == "huggingface_external":
+            raise RegistryError("External models require load_external_verified()")
         if len(verified) == 1:
             artifact = next(iter(verified.values()))
         else:
             artifact = version_dir / "artifacts"
         return deserializer(artifact)
+
+    def load_external_verified(
+        self,
+        version: str,
+        resolver: Callable[[str, str, tuple[str, ...]], str | Path],
+        deserializer: Callable[[Path], T],
+    ) -> T:
+        """Resolve a pinned Hub snapshot, verify every file, then deserialize it.
+
+        ``resolver`` receives ``repo_id``, immutable commit ``revision``, and the exact
+        expected relative filenames. A typical implementation calls
+        ``snapshot_download(repo_id, revision=revision, allow_patterns=list(files))``.
+        External bytes are never copied into the registry or limited by its 90 MiB local
+        bundle cap; expected SHA-256 values and sizes are checked before the callback.
+        """
+
+        self.verify(version)
+        version_dir = self._version_directory(version)
+        metadata = self.metadata(version)
+        if metadata.get("artifact_type") != "huggingface_external":
+            raise RegistryError(f"{version} is not an external Hugging Face model")
+        reference = json.loads(
+            (version_dir / "external_reference.json").read_text(encoding="utf-8")
+        )
+        expected_files = reference["files"]
+        try:
+            resolved_root = Path(
+                resolver(reference["repo_id"], reference["revision"], tuple(expected_files))
+            )
+        except Exception as exc:
+            raise ArtifactNotFoundError(
+                "Could not resolve the pinned external model snapshot"
+            ) from exc
+        if not resolved_root.is_dir():
+            raise ArtifactNotFoundError("External model resolver did not return a directory")
+        for relative_text, expected in expected_files.items():
+            relative = _safe_relative_path(relative_text)
+            artifact_path = resolved_root.joinpath(*relative.parts)
+            if not artifact_path.is_file():
+                raise ArtifactNotFoundError(f"External model file is missing: {relative_text}")
+            size, digest = self._hash_file(artifact_path)
+            if size != expected["size_bytes"] or digest != expected["sha256"]:
+                raise ArtifactIntegrityError(
+                    f"External model file integrity check failed: {relative_text}"
+                )
+        return deserializer(resolved_root)
+
+    @staticmethod
+    def _validate_external_reference(reference: Any) -> None:
+        if not isinstance(reference, dict):
+            raise ArtifactIntegrityError("External model reference must be a JSON object")
+        if reference.get("source") != "huggingface_hub":
+            raise ArtifactIntegrityError("External model source is unsupported")
+        if not isinstance(reference.get("repo_id"), str) or not _HUB_REPOSITORY_PATTERN.fullmatch(
+            reference["repo_id"]
+        ):
+            raise ArtifactIntegrityError("External model repository identifier is invalid")
+        if not isinstance(reference.get("revision"), str) or not _HUB_REVISION_PATTERN.fullmatch(
+            reference["revision"]
+        ):
+            raise ArtifactIntegrityError("External model revision is not an immutable commit hash")
+        files = reference.get("files")
+        if not isinstance(files, dict) or not files:
+            raise ArtifactIntegrityError("External model reference has no files")
+        total = 0
+        for relative_text, details in files.items():
+            _safe_relative_path(relative_text)
+            if not isinstance(details, dict) or not _SHA256_PATTERN.fullmatch(
+                str(details.get("sha256", ""))
+            ):
+                raise ArtifactIntegrityError(f"Invalid external file checksum: {relative_text}")
+            size = details.get("size_bytes")
+            if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+                raise ArtifactIntegrityError(f"Invalid external file size: {relative_text}")
+            total += size
+        if reference.get("total_size_bytes") != total:
+            raise ArtifactIntegrityError(
+                "External model bundle size does not match its file manifest"
+            )
 
     def _normalize_sources(
         self, artifacts: str | Path | Mapping[str, str | Path]

@@ -28,6 +28,12 @@ models/weights/
 *.pt
 *.pth
 *.onnx
+# Registry artifacts below the configured size limit remain trackable in Git.
+!registry/**/*.safetensors
+!registry/**/*.ckpt
+!registry/**/*.pt
+!registry/**/*.pth
+!registry/**/*.onnx
 
 # Raw/derived documents and local datasets
 data/raw/

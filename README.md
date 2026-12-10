@@ -26,7 +26,7 @@ app.py          # public Hugging Face Space entry point (planned)
 
 ## Environment
 
-Create the Python 3.12 Conda environment (CPU-only PyTorch wheel):
+Create the pinned Python 3.12.15 Conda environment:
 
 ```bash
 conda env create -f environment.yml
@@ -42,15 +42,25 @@ ruff check .
 
 Runtime Python packages are pinned in `requirements.txt`; development tools are pinned in `requirements-dev.txt`. `environment.yml` pins Python and pip from conda-forge. PyTorch is pinned to the official CPU wheel index so the environment does not install CUDA dependencies.
 
+The pinned Python 3.12 wheel metadata was checked for Linux x86_64 and aarch64 (glibc 2.28+), Windows x86_64, and macOS arm64 12+. On Linux and Windows the requirement selects `torch==2.9.1+cpu`; macOS arm64 selects the standard PyPI `torch==2.9.1` wheel and must use CPU inference. PyPI/PyTorch wheel listings support those combinations, but cross-platform installations were not run; only the project's Python 3.12.15 Linux x86_64 Conda environment has been validated. macOS Intel, Windows ARM64, older Linux glibc, and other Python versions are unsupported/unverified.
+
 ## Configuration
 
 `agentsfer.config.load_config()` loads the typed settings from `configs/base.yaml` and validates the pinned dataset revision, eight official categories, positive per-split quotas, text-only model inputs, issuer-held-out split policy, reserved test set, privacy settings, and evaluation limits. The loader raises `ConfigurationError` with the relevant configuration path when a value is invalid. Configuration values can be overridden without editing YAML using `AGENTSFER__SECTION__KEY` environment variables; nested mapping keys add another `__`, and list values are comma-separated. For example, `AGENTSFER__PROJECT__RANDOM_SEED=73` and `AGENTSFER__DATASET__TARGET_ROWS_PER_CATEGORY__TRAIN=700`. No credential or secret settings are defined.
 
 `agentsfer.tracking.ExperimentTracker` stores one JSON record per run and refreshes `reports/results.csv`. It records aggregate training/validation metrics, run state, timing, seeds, and data/config fingerprints; it rejects sensitive metadata keys and text-like values and stores only exception types for failures. Test metrics require an explicit final-selection flag. Do not put user-derived values in model identifiers, fingerprints, hyperparameters, or library metadata.
 
-`agentsfer.registry.VersionedModelRegistry` writes immutable sequential versions under `registry/` as `v0001`, `v0002`, and so on. Classical single-file artifacts and multi-file Hugging Face bundles are supported. Every bundle has JSON metadata and a SHA-256 manifest; `load_verified(version, deserializer)` verifies every file before invoking the deserializer. Always select a version explicitly. The default total bundle limit is 90 MiB to stay below common repository file limits. Registry artifact storage is enabled in `configs/base.yaml`; keep generated artifacts within this limit and review them before adding them to Git.
+`agentsfer.registry.VersionedModelRegistry` writes immutable sequential versions under `registry/` as `v0001`, `v0002`, and so on. Classical single-file artifacts and multi-file Hugging Face bundles are supported. Every bundle has JSON metadata and a SHA-256 manifest; `load_verified(version, deserializer)` verifies every file before invoking the deserializer. Always select a version explicitly. The default 90 MiB limit applies to local Git-tracked bundles, leaving headroom below GitHub's per-file limit; this is suitable for the planned classical artifacts but may exclude larger local models. Large Hugging Face models use `register_external_huggingface()` with an immutable Hub commit and expected per-file SHA-256/size metadata; `load_external_verified()` verifies resolved bytes before deserialization. Registry storage is enabled in `configs/base.yaml`, and `.gitignore` permits supported model artifact extensions under `registry/`. Review artifacts before adding them to Git.
 
 `agentsfer.card.ModelCardGenerator` creates `registry/model_cards/vNNNN.md` from checksum-verified registry metadata and the matching successful JSON experiment record. Cards include intended use, model, data, results, and limits; absent results are labeled “Not recorded.” Existing cards are never replaced, and the versioned registry files remain unchanged.
+
+## Metrics
+
+Metric names determine validation semantics across contracts, tracking, registry, and cards. Classification scores (`accuracy`, precision/recall/F1 variants, AUC, sensitivity, specificity) are fractions in `[0, 1]`. Loss, latency, duration, elapsed-time, and count/support metrics must be finite and non-negative. Other diagnostic scalars must be finite and may be signed. Use names such as `macro_f1`, `validation_loss`, `latency_per_document_ms`, and `training_duration_seconds`; latency is recorded in milliseconds unless the name says otherwise. Training/validation records reject test metrics; final-test metrics require explicit final-selection confirmation.
+
+## Dataset and report status
+
+[DATA.md](DATA.md) is the preliminary data card; [REPORT.md](REPORT.md) is the final report scaffold. Both clearly distinguish verified sample/metadata evidence from pending collection and experiments. No full subset, model results, or error analysis is claimed.
 
 ## Data and model policy
 
@@ -60,4 +70,4 @@ The primary metric is Macro F1. Validation Macro F1 ≥0.85 is a proposed feasib
 
 ## Public demo
 
-The planned deployment is a public Hugging Face Space with local CPU inference. The demo must not persist or log submitted text and must warn users not to submit confidential documents. Deployment and results will be linked here after they exist.
+The planned deployment is a public Hugging Face Gradio Space with local CPU inference. When `app.py` exists, the Space repository README needs metadata including `sdk: gradio`, `sdk_version: 6.33.0`, `python_version: "3.12"`, and `app_file: app.py`; choose CPU Basic and pin any Hub model to an immutable revision. The app must not persist or log submitted text, must warn against confidential uploads, and must keep dependencies compatible with the CPU build. Hugging Face currently lists CPU Basic at no hourly compute charge but requires an eligible paid plan to create a new Gradio/Docker Space; confirm account eligibility before deployment. No Space or deployment has been created.

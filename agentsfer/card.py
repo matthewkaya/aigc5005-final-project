@@ -13,18 +13,17 @@ from pathlib import Path
 from typing import Any
 
 from agentsfer.config import AppConfig
+from agentsfer.contracts import validate_metric_value
 from agentsfer.registry import RegistryError, VersionedModelRegistry
 from agentsfer.tracking import (
     ExperimentTracker,
     TrackingError,
     _json_value,
     configuration_fingerprint,
+    is_sensitive_metadata_key,
 )
 
 _VERSION_PATTERN = re.compile(r"^v\d{4,}$")
-_SENSITIVE_FIELD = re.compile(
-    r"(?:text|document|prompt|input|password|secret|token|credential|api.?key|user.?input)", re.I
-)
 
 
 class ModelCardError(ValueError):
@@ -34,7 +33,7 @@ class ModelCardError(ValueError):
 def _sanitize_mapping(value: Any, field: str) -> dict[str, Any]:
     if not isinstance(value, Mapping) or any(not isinstance(key, str) for key in value):
         raise ModelCardError(f"{field} must be a mapping")
-    if any(_SENSITIVE_FIELD.search(key) for key in value):
+    if any(is_sensitive_metadata_key(key) for key in value):
         raise ModelCardError(f"{field} contains a sensitive field")
     try:
         sanitized = _json_value(dict(value), field)
@@ -63,14 +62,12 @@ def _metric_table(metrics: Mapping[str, Any]) -> str:
         return "Not recorded."
     lines = ["| Metric | Value |", "|---|---:|"]
     for name, value in sorted(metrics.items()):
-        if not isinstance(name, str) or not name.strip() or _SENSITIVE_FIELD.search(name):
+        if not isinstance(name, str) or not name.strip() or is_sensitive_metadata_key(name):
             raise ModelCardError("Metric names contain unsafe metadata")
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-        ):
-            raise ModelCardError(f"Recorded metric {name!r} is not a finite number")
+        try:
+            validate_metric_value(name, value)
+        except ValueError as exc:
+            raise ModelCardError(f"Recorded metric {name!r} is invalid: {exc}") from exc
         safe_name = _md_inline(name.replace("\n", " ").replace("\r", " "))
         lines.append(f"| {safe_name} | {value:.6g} |")
     return "\n".join(lines)
@@ -132,7 +129,11 @@ class ModelCardGenerator:
             raise ModelCardError("Registry dataset details do not match the tracked experiment")
         if run.get("model_name") != metadata.get("model_name"):
             raise ModelCardError("Registry model name does not match the tracked experiment")
-        if metadata.get("artifact_type") not in {"classical", "huggingface"}:
+        if metadata.get("artifact_type") not in {
+            "classical",
+            "huggingface",
+            "huggingface_external",
+        }:
             raise ModelCardError("Registry artifact type is missing or unsupported")
         run_seed = run.get("random_seed")
         if not isinstance(run_seed, int) or isinstance(run_seed, bool) or run_seed < 0:
@@ -154,6 +155,13 @@ class ModelCardGenerator:
             run.get("hyperparameters", {}), "run hyperparameters"
         )
         library_versions = _sanitize_mapping(metadata.get("library_versions"), "library_versions")
+        external_model = metadata.get("external_model")
+        if metadata["artifact_type"] == "huggingface_external":
+            external_model = _sanitize_mapping(external_model, "external model reference")
+            if not isinstance(external_model.get("repo_id"), str) or not isinstance(
+                external_model.get("revision"), str
+            ):
+                raise ModelCardError("External model reference is incomplete")
         registry_metrics = _sanitize_mapping(metadata.get("metrics", {}), "registry metrics")
         training_metrics = _sanitize_mapping(run.get("training_metrics", {}), "training metrics")
         validation_metrics = _sanitize_mapping(
@@ -212,17 +220,21 @@ class ModelCardGenerator:
         library_versions_text = (
             _json_block(library_versions) if library_versions else "Not recorded."
         )
+        external_model_text = (
+            f"\n- **External Hub model:** `{_md_inline(external_model['repo_id'])}`"
+            f" at immutable revision `{_md_inline(external_model['revision'])}`"
+            if external_model is not None
+            else ""
+        )
         if run.get("training_duration_seconds") is None:
             duration_text = "Not recorded."
         else:
-            duration = run["training_duration_seconds"]
-            if (
-                isinstance(duration, bool)
-                or not isinstance(duration, (int, float))
-                or not math.isfinite(duration)
-                or duration < 0
-            ):
-                raise ModelCardError("Experiment training duration is invalid")
+            try:
+                duration = validate_metric_value(
+                    "training_duration_seconds", run["training_duration_seconds"]
+                )
+            except ValueError as exc:
+                raise ModelCardError("Experiment training duration is invalid") from exc
             duration_text = f"{duration:.6g} seconds"
 
         return f"""# Model card: {safe_model_name} ({version})
@@ -241,6 +253,7 @@ Do not submit confidential, personal, or customer documents.
 - **Model name:** {safe_model_name}
 - **Artifact type:** {safe_artifact_type}
 - **Experiment ID:** {metadata["experiment_id"]}
+{external_model_text}
 
 Registered model settings:
 

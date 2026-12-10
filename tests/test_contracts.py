@@ -13,6 +13,7 @@ from agentsfer.contracts import (
     Prediction,
     TextClassifier,
     TrainingExample,
+    validate_metric_value,
 )
 
 
@@ -166,11 +167,17 @@ def test_experiment_result_requires_macro_f1_and_validates_metrics() -> None:
         sampling_seed=42,
         model_seed=17,
         evaluation_split=DataSplit.VALIDATION,
-        metrics={"macro_f1": 0.86, "accuracy": 0.88},
+        metrics={
+            "macro_f1": 0.86,
+            "accuracy": 0.88,
+            "validation_loss": 1.37,
+            "latency_per_document_ms": 18.4,
+        },
         latency=LatencySummary(p50_ms=80.0, p95_ms=190.0, sample_count=500),
     )
 
     assert result.metrics["macro_f1"] == pytest.approx(0.86)
+    assert result.metrics["validation_loss"] == pytest.approx(1.37)
     with pytest.raises(ValueError, match="macro_f1"):
         ExperimentResult(
             run_id="run-2",
@@ -193,6 +200,36 @@ def test_experiment_result_requires_macro_f1_and_validates_metrics() -> None:
             evaluation_split=DataSplit.TRAIN,
             metrics={"macro_f1": 0.9},
         )
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("macro_f1", 1.01),
+        ("accuracy", -0.01),
+        ("validation_loss", -0.1),
+        ("latency_per_document_ms", -1),
+        ("training_duration_seconds", float("nan")),
+        ("latency_per_document_ms", float("inf")),
+    ],
+)
+def test_shared_metric_semantics_reject_invalid_values(name: str, value: float) -> None:
+    with pytest.raises(ValueError):
+        validate_metric_value(name, value)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("macro_f1", 0.85),
+        ("loss", 1.5),
+        ("latency_per_document_ms", 21.0),
+        ("training_duration_seconds", 0.0),
+        ("pearson_correlation", -0.25),
+    ],
+)
+def test_shared_metric_semantics_accept_supported_values(name: str, value: float) -> None:
+    assert validate_metric_value(name, value) == pytest.approx(value)
 
 
 class ExampleClassifier:
