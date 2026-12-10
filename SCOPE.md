@@ -2,7 +2,7 @@
 
 ## Team
 
-Muharrem Kaya (`matthewkaya`) owns contracts, configuration, tracking, registry, cards, orchestration, and integration. Ibrahim Gebrel owns data acquisition, sampling, leakage checks, features, baseline, and classical models; GitHub username pending verification. Stebin George owns the pretrained adapter, prediction interface, Gradio app, and deployment; GitHub username pending verification. The repository's collaborator and contributor lists currently show only `matthewkaya`; no teammate username is inferred.
+Muharrem Kaya (`matthewkaya`) owns contracts, configuration, tracking, registry, cards, orchestration, and integration. Ibrahim Gebrel — GitHub username: TBD — owns data acquisition, sampling, leakage checks, features, baseline, and classical models. Stebin George — GitHub username: TBD — owns the pretrained adapter, prediction interface, Gradio app, and deployment.
 
 ## Problem and user
 
@@ -18,7 +18,7 @@ Classify extracted English text as credit note, invoice, packing slip, purchase 
 
 ## Data
 
-Use [Company Documents v2](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2/tree/0e9f5198e7e09f858834e544f96ec12436fdbb5e), pinned to `0e9f5198e7e09f858834e544f96ec12436fdbb5e` (Hub-declared Apache-2.0 for generated documents). Pinned size metadata reports 255,840 train, 46,424 validation, and 46,268 test rows across the eight selected category views, before English filtering; do not add these category views to the combined `all` view. The target seed-42 subset is 6,000 train, 1,200 validation, and 800 test rows. Quota sufficiency and its fingerprint are pending. Preserve official issuer-held-out partitions and keep test records unavailable until final selection. A prior bounded sample of 800 selected-category rows each from train and validation had non-empty text, no within-sample duplicate IDs or exact text, and no sampled issuer overlap; train locale counts were 502 English/298 French and validation 771/29. These are sample-only observations. Privacy-safe summaries of two English training examples: invoice included terms “bill to,” “qty,” “subtotal,” and “payment terms”; purchase order included “delivery,” “qty,” and “payment terms.” No raw values are reproduced.
+The selected source is [Company Documents v2](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2/tree/0e9f5198e7e09f858834e544f96ec12436fdbb5e), pinned to `0e9f5198e7e09f858834e544f96ec12436fdbb5e` (Hub-declared Apache-2.0 for generated documents). Pinned size metadata reports 255,840 train, 46,424 validation, and 46,268 test rows across the eight selected category views, before English filtering; these category-view counts are not additional to the combined `all` view. The target seed-42 subset is 6,000 train, 1,200 validation, and 800 test rows. Quota sufficiency and its fingerprint are pending. The design preserves official issuer-held-out partitions and reserves test records until final selection. A prior bounded sample of 800 selected-category rows each from train and validation had non-empty text, no within-sample duplicate IDs or exact text, and no sampled issuer overlap; train locale counts were 502 English/298 French and validation 771/29. These are sample-only observations. Privacy-safe summaries of two English training examples: invoice included terms “bill to,” “qty,” “subtotal,” and “payment terms”; purchase order included “delivery,” “qty,” and “payment terms.” No raw values are reproduced.
 
 ## Success
 
@@ -26,15 +26,15 @@ Compare majority class, TF-IDF + Logistic Regression, TF-IDF + Linear SVM, and a
 
 ## Deployment
 
-Prefer a free public Hugging Face Space with CPU inference; paid hosting or paid inference APIs are prohibited. If a free public Space is unavailable, run locally and save `reports/app_check.txt` with the app startup line, one valid prediction, and two error messages. Neither Space deployment nor local app validation has been completed.
+The preferred deployment is a free public Hugging Face Space with CPU inference; paid hosting and paid inference APIs are prohibited. If a free public Space is unavailable, the local fallback is `reports/app_check.txt` with the app startup line, one valid prediction, and two error messages. Neither Space deployment nor local app validation has been completed.
 
 ## Risks
 
-- **HTTP 429 or insufficient English rows:** fetch pinned Parquet shards and required columns only; cache by revision; honor `Retry-After`, use bounded exponential backoff, and report quota shortfalls without changing targets.
-- **Leakage:** check issuer separation, document IDs, exact/near duplicates, templates/source records, and label-bearing metadata. Explicit titles remain in primary text and receive a title-masked ablation.
-- **Synthetic-data and privacy-shaped values:** do not publish source rows or accept confidential uploads; disclose that synthetic performance may not transfer to real business data.
-- **Model quality or latency miss:** report the miss, evaluate classical/smaller options, and never tune against the reserved test set.
-- **Label-view discrepancy:** pinned dataset metadata exposes thirteen type configurations while an earlier viewer showed nine; validate the selected Parquet labels and document any remaining difference.
+- **HTTP 429 or insufficient English rows:** the acquisition fallback uses pinned Parquet shards and required columns, revision-keyed caching, `Retry-After`, and bounded exponential backoff. Quota shortfalls are reported without changing targets.
+- **Leakage:** planned guards cover issuer separation, document IDs, exact/near duplicates, templates/source records, and label-bearing metadata. Explicit titles remain in primary text and are evaluated with a title-masked ablation.
+- **Synthetic-data and privacy-shaped values:** reports contain no source rows, confidential uploads are prohibited, and synthetic performance is limited to feasibility evidence rather than real-business generalization.
+- **Model quality or latency miss:** a miss is reported, classical/smaller options remain available, and the reserved test set is excluded from tuning.
+- **Label-view discrepancy:** pinned dataset metadata exposes thirteen type configurations while an earlier viewer showed nine. Selected Parquet label validation and reconciliation of any remaining difference are pending.
 
 ## Out of scope
 

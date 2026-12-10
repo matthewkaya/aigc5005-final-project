@@ -1,11 +1,11 @@
 # Data card: Agentsfer Business Document Classification
 
-> **Status:** Preliminary. Metadata and bounded train/validation observations are verified; the planned 8,000-row English subset, corpus-wide leakage audit, and subset fingerprint are unfinished. Sections marked **Pending** belong to Ibrahim's data work. Do not treat planned checks as findings.
+> **Status:** Preliminary. Dataset metadata and bounded train/validation observations are verified; the planned 8,000-row English subset, corpus-wide leakage audit, and subset fingerprint are pending. Remaining quality checks are pending and are not represented as observed results. Ibrahim owns the data acquisition and validation work.
 
 ## Source and licence
 
 - **Source:** [AyoubChLin/Company-document-dataset-v2](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2), revision `0e9f5198e7e09f858834e544f96ec12436fdbb5e`.
-- **License:** the pinned Hub card declares Apache-2.0 for the code and generated documents. Four source databases carry separate licenses: Northwind MIT, AdventureWorks MIT, Chinook MIT, and Sakila BSD-2; confirm source license obligations before redistribution.
+- **License:** the pinned Hub card declares Apache-2.0 for the code and generated documents. Four source databases carry separate licenses: Northwind MIT, AdventureWorks MIT, Chinook MIT, and Sakila BSD-2. Redistribution review of the source-license obligations remains pending.
 - **Evidence:** [Pinned revision card](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2/tree/0e9f5198e7e09f858834e544f96ec12436fdbb5e) and [dataset-server size metadata](https://datasets-server.huggingface.co/size?dataset=AyoubChLin%2FCompany-document-dataset-v2&revision=0e9f5198e7e09f858834e544f96ec12436fdbb5e). The card describes synthetic, born-digital documents from four open sample databases with issuing companies generated synthetically.
 
 ## Kind of data
@@ -28,7 +28,7 @@ The source card reports 353,580 document PDFs overall. Pinned dataset-server met
 | work_order | 31,152 | 5,782 | 5,691 |
 | **Selected configuration-view sum** | **255,840** | **46,424** | **46,268** |
 
-Pinned invoice text configuration metadata exposes 32 columns. The following inventory records the project policy. “Known at prediction time” means available to the text-classifier call after extraction, not merely present in the source row. **Pending:** Ibrahim must verify nullability and exact fields against every selected configuration before data preparation.
+Pinned invoice text configuration metadata exposes 32 columns. The following inventory records the project policy. “Known at prediction time” means available to the text-classifier call after extraction, not merely present in the source row. Nullability and exact field consistency across every selected configuration remain pending.
 
 | Column | Meaning | Known at prediction time? | Used? | Reason if not used |
 |---|---|---|---|---|
@@ -69,7 +69,7 @@ The separate `scans` configuration is a page-image view and has a different 11-c
 
 ## Label
 
-`document_type` is the target. The dataset card describes the labels as exact gold labels produced by the document generator and reports self-checks that generated gold values occur in PDF text. The category configuration and row-level `document_type` are both provenance evidence; sampling must verify they agree. The project selects credit note, invoice, packing slip, purchase order, quote, receipt, shipping order, and work order. The earlier nine-label viewer discrepancy versus thirteen documented type configurations remains unresolved pending selected Parquet label checks.
+`document_type` is the target. The dataset card describes the labels as exact gold labels produced by the document generator and reports self-checks that generated gold values occur in PDF text. The category configuration and row-level `document_type` are both provenance evidence; their agreement in the selected rows remains pending validation. The project selects credit note, invoice, packing slip, purchase order, quote, receipt, shipping order, and work order. The earlier nine-label viewer discrepancy versus thirteen documented type configurations remains unresolved pending selected Parquet label checks.
 
 ## Quality
 
@@ -79,12 +79,12 @@ The separate `scans` configuration is a page-image view and has a different 11-c
 
 ## Bias and privacy
 
-The data is synthetic and derived from four sample databases. It does not represent operational business data, all jurisdictions, company vocabularies, languages, document layouts, or OCR quality. Dataset documentation says issuer splits are grouped, while sources, products, counterparties, layouts, and themes can recur across splits. Synthetic fields can still resemble personal or confidential information. Exclude employment/payslip categories, do not publish row values, do not persist or log submitted text, and prohibit confidential uploads.
+The data is synthetic and derived from four sample databases. It does not represent operational business data, all jurisdictions, company vocabularies, languages, document layouts, or OCR quality. Dataset documentation says issuer splits are grouped, while sources, products, counterparties, layouts, and themes can recur across splits. Synthetic fields can still resemble personal or confidential information. Employment and payslip categories are excluded. Project reports contain no source-row values, submitted text is not persisted or logged, and confidential uploads are prohibited.
 
 ## Fingerprint
 
-**Pending.** No fingerprint exists because the reproducible English subset has not been built. When created, record a SHA-256 over a canonical manifest containing pinned revision, categories, official split, filter, per-class sampled IDs, seed, and preprocessing version. Keep raw IDs private and out of public reports.
+**Pending.** No fingerprint exists because the reproducible English subset has not been built. The planned fingerprint is a SHA-256 over a canonical manifest containing the pinned revision, categories, official split, filter, per-class sampled IDs, seed, and preprocessing version. Raw IDs remain private and are excluded from public reports.
 
 ## Confidentiality statement
 
-No confidential or personal production documents are authorized. The training corpus is described by its publisher as synthetic; this does not establish that every generated value is privacy-safe. Reports and model cards must contain aggregates and redacted error analysis only. The application must not persist or log input text.
+Confidential or personal production documents are not authorized. The publisher describes the training corpus as synthetic, which does not establish that every generated value is privacy-safe. Reports and model cards are limited to aggregates and redacted error analysis. The application policy excludes persistence or logging of input text.
