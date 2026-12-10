@@ -67,7 +67,7 @@ tracking:
 registry:
   directory: registry
   model_cards_directory: registry/model_cards
-  save_model_weights: false
+  save_model_weights: true
 
 deployment:
   target: huggingface_spaces

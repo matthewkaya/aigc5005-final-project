@@ -19,7 +19,7 @@ agentsfer/
 configs/
     base.yaml
 tests/
-registry/       # tracked metadata/model cards; never raw model weights
+registry/       # versioned model artifacts, metadata, and model cards
 reports/        # tracked reports and aggregate results; no raw documents
 app.py          # public Hugging Face Space entry point (planned)
 ```
@@ -48,9 +48,11 @@ Runtime Python packages are pinned in `requirements.txt`; development tools are 
 
 `agentsfer.tracking.ExperimentTracker` stores one JSON record per run and refreshes `reports/results.csv`. It records aggregate training/validation metrics, run state, timing, seeds, and data/config fingerprints; it rejects sensitive metadata keys and text-like values and stores only exception types for failures. Test metrics require an explicit final-selection flag. Do not put user-derived values in model identifiers, fingerprints, hyperparameters, or library metadata.
 
+`agentsfer.registry.VersionedModelRegistry` writes immutable sequential versions under `registry/` as `v0001`, `v0002`, and so on. Classical single-file artifacts and multi-file Hugging Face bundles are supported. Every bundle has JSON metadata and a SHA-256 manifest; `load_verified(version, deserializer)` verifies every file before invoking the deserializer. Always select a version explicitly. The default total bundle limit is 90 MiB to stay below common repository file limits. Registry artifact storage is enabled in `configs/base.yaml`; keep generated artifacts within this limit and review them before adding them to Git.
+
 ## Data and model policy
 
-The Hub declares Apache-2.0 for the generated documents; source database licenses are listed in the dataset card. Fetch pinned Parquet shards only, project the required columns, and cache outside the repository. Ignore raw datasets, secrets, caches, and model weights. Only `file_content` may be used as model input. Do not inspect the test split or use test scores during model development or selection.
+The Hub declares Apache-2.0 for the generated documents; source database licenses are listed in the dataset card. Fetch pinned Parquet shards only, project the required columns, and cache outside the repository. Ignore raw datasets, secrets, and caches. Only `file_content` may be used as model input. Do not inspect the test split or use test scores during model development or selection. Registry artifacts are limited to 90 MiB per complete model bundle and must be reviewed before they are added to Git.
 
 The primary metric is Macro F1. Validation Macro F1 ≥0.85 is a proposed feasibility target; CPU prediction under five seconds per document is an acceptance limit. Neither has been measured. The final selected model is evaluated once on the reserved test split. The error report must analyze at least 10 incorrect validation predictions and include at least two evidence-backed findings.
 
