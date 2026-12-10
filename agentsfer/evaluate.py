@@ -17,6 +17,7 @@ from typing import Any
 from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 
 from agentsfer.contracts import DatasetSplit, DataSplit, LatencySummary, TextClassifier
+from agentsfer.registry import RegistryError, VersionedModelRegistry
 
 
 class EvaluationError(ValueError):
@@ -235,8 +236,9 @@ class FinalEvaluationCampaign:
         self,
         *,
         selection: FrozenSelection,
-        model: TextClassifier,
-        loaded_version: str,
+        registry: VersionedModelRegistry,
+        deserializer: Callable[[Path], TextClassifier],
+        external_resolver: Callable[[str, str, tuple[str, ...]], str | Path] | None = None,
         test_loader: Callable[[], DatasetSplit],
         classes: Sequence[str],
         warmup_runs: int = 20,
@@ -247,10 +249,12 @@ class FinalEvaluationCampaign:
 
         if not isinstance(selection, FrozenSelection) or not selection.model_id:
             raise EvaluationError("Freeze validation model selection before final test access")
-        if not selection.registry_version or loaded_version != selection.registry_version:
-            raise EvaluationError("Load the exact registry version frozen by validation selection")
-        if model.model_id != selection.model_id:
-            raise EvaluationError("Loaded model does not match the frozen validation selection")
+        if not selection.registry_version:
+            raise EvaluationError("Selection does not contain a frozen registry version")
+        if not selection.run_id:
+            raise EvaluationError(
+                "Selection does not identify the validation-selected experiment run"
+            )
         self.ledger_dir.mkdir(parents=True, exist_ok=True)
         marker = self.ledger_dir / f"{self.campaign_id}.json"
         try:
@@ -276,6 +280,37 @@ class FinalEvaluationCampaign:
             stream.flush()
             os.fsync(stream.fileno())
         try:
+            load_started = time.perf_counter()
+            try:
+                metadata = registry.metadata(selection.registry_version)
+                if (
+                    metadata.get("model_name") != selection.model_id
+                    or metadata.get("experiment_id") != selection.run_id
+                    or metadata.get("version") != selection.registry_version
+                ):
+                    raise EvaluationError(
+                        "Registry version does not match the frozen validation model and run"
+                    )
+                if metadata.get("artifact_type") == "huggingface_external":
+                    if external_resolver is None:
+                        raise EvaluationError(
+                            "External model evaluation requires its pinned-revision resolver"
+                        )
+                    model = registry.load_external_verified(
+                        selection.registry_version, external_resolver, deserializer
+                    )
+                else:
+                    model = registry.load_verified(selection.registry_version, deserializer)
+            except RegistryError as exc:
+                raise EvaluationError(
+                    "Cannot integrity-load selected model version "
+                    f"{selection.registry_version}: {exc}"
+                ) from exc
+            if model.model_id != selection.model_id:
+                raise EvaluationError(
+                    "Verified artifact does not match the frozen validation selection"
+                )
+            model_load_duration_seconds = time.perf_counter() - load_started
             test_split = test_loader()
             if test_split.name is not DataSplit.TEST:
                 raise EvaluationError("Final evaluation provider must return the test split")
@@ -294,6 +329,7 @@ class FinalEvaluationCampaign:
                 **started_record,
                 "status": "completed",
                 "completed_at_utc": datetime.now(UTC).isoformat(),
+                "model_load_duration_seconds": model_load_duration_seconds,
                 "evaluation": summary.to_dict(),
             }
             _atomic_json(marker, completed)

@@ -1,71 +1,68 @@
-# Agentsfer Business Document Classification — Final Report
+# Agentsfer Business Document Classification: technical report
 
-> **Status:** Skeleton only. No models have been trained, no final results exist, and no Space has been deployed. Replace every **Pending** field with measured evidence. The course-specific report rubric was not present in this repository; reconcile this structure with the assignment handout before submission.
+> **Status:** Report scaffold. No project models have been trained, final metrics or error findings measured, or deployment completed. Do not choose a feasibility verdict until the planned experiments and final held-out evaluation are complete. Ibrahim's and Stebin's sections are marked unfinished below.
 
-## Abstract
+## Summary
 
-**Pending.** Summarize the business problem, dataset, methods, measured validation/final results, and feasibility conclusion after experiments.
+**Pending measured results.** Summarize the business problem, pinned data subset, compared models, validation and final test results, CPU latency, and resulting feasibility verdict. The final verdict must be exactly one of **feasible**, **feasible with conditions**, or **not feasible as stated** and must be based on observed results. No verdict is selected here.
 
-## 1. Introduction and problem context
+## Problem and capstone link
 
-**Pending.** Describe manual attachment review and filing, intended users, costs of incorrect classification, and the narrow decision this prototype supports.
+Commercial staff manually open mixed email attachments, read each document, assign a type, and file or forward it. Incorrect classification can delay payment, purchase approval, or shipment, misroute a document, and require rework. This prototype returns a suggested type for human review; it does not automate actions or quantify these costs.
 
-## 2. Project objectives and research questions
+The repository implements a proposed Agentsfer ingestion capability: extracted text enters, document-type scores leave for downstream routing, indexing, and organization. It demonstrates one component of the AI Second Brain, not the complete commercial product.
 
-**Pending.** State whether extracted English text can support human-reviewed classification across eight business document categories under the feasibility and CPU latency constraints.
+## Data availability and quality
 
-## 3. Related work and capstone relationship
+See [DATA.md](DATA.md) for the data card. The pinned revision is `0e9f5198e7e09f858834e544f96ec12436fdbb5e`; the Hub declares Apache-2.0 for generated documents and lists separate source-database licenses. Pinned metadata reports 255,840 train, 46,424 validation, and 46,268 test rows across the eight chosen category configurations before English filtering. These are configuration-view counts, not unique corpus counts to add to `all`.
 
-**Pending.** Cite relevant work and explain how document-type scores can connect to Agentsfer ingestion, organization, indexing, and downstream routing. This prototype is not the complete Second Brain.
+A prior bounded sample of 800 selected-category records in each train and validation split had non-empty text, no within-sample duplicate IDs or exact texts, and no sampled issuer overlap; English/French counts were 502/298 train and 771/29 validation. These are sample-only observations. English quota availability, full subset fingerprint, corpus-wide leakage, missing values, and the nine-versus-thirteen label-view discrepancy remain **Pending Ibrahim validation**. The 8,000-row subset has not been created.
 
-## 4. Dataset and data preparation
+## Approach and why
 
-See [DATA.md](DATA.md). **Pending:** report actual downloaded subset fingerprint, per-class English availability, null handling, deduplication/leakage checks, and final split counts. Preserve official issuer-held-out partitions; keep test contents unavailable during development.
+Use English `file_content` only, preserve official issuer-held-out partitions, and sample seed-42 quotas of 750/category train, 150 validation, and 100 test. Compare majority class, TF-IDF + Logistic Regression, TF-IDF + Linear SVM, and a lightweight Hugging Face model. Macro F1 is primary because it weights the eight categories equally despite class-size imbalance. Run repeated seeds; differences ≤0.01 are effective ties, resolved by lower validation p95 latency and stable model ID. Select only on validation, freeze the registered model version, then evaluate test once.
 
-## 5. Methodology and system design
+Report accuracy, macro precision/recall/F1, per-class metrics, confusion matrices, seed mean and standard deviation, CPU batch-one p50/p95 latency including tokenization/inference, and load time separately. Analyze at least ten incorrect validation predictions when available without exposing source text, and report two evidence-based findings. Proposed gates (not results): mean validation Macro F1 ≥0.85, final test Macro F1 ≥0.85, CPU p95 <5 seconds/document, and passed leakage controls. The evaluator records error examples; human interpretation and two findings remain **Pending**.
 
-**Pending:** describe text-only feature preparation, shared prediction contract, privacy safeguards, experiment tracking, versioned registry, and model-card generation. Do not describe unimplemented teammate modules as complete.
+## Baseline and final results
 
-## 6. Experimental design
+**No experimental results are available.** Do not replace Pending cells with targets or synthetic examples. The baseline is majority-class prediction. The `reports/results.csv` run index and `reports/final.json` campaign report are generated by orchestration after real experiments.
 
-**Pending:** majority class; TF-IDF + Logistic Regression; TF-IDF + Linear SVM; lightweight Hugging Face model. Record dependency/model revisions, hyperparameters, seed, dataset/config fingerprints, library versions, and training duration. Compare repeated seeds; treat Macro F1 differences ≤0.01 as effective ties.
+| Model | Seeds | Validation Macro F1 mean ± SD | Accuracy | Macro precision | Macro recall | CPU p50/p95 (ms/document) | Load time (s) | Final test Macro F1 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Majority class | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Reserved |
+| TF-IDF + Logistic Regression | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Reserved |
+| TF-IDF + Linear SVM | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Reserved |
+| Lightweight Hugging Face | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Reserved |
 
-Primary metric is Macro F1. Proposed feasibility gate: validation mean Macro F1 ≥0.85 across the declared seed runs; confirm once on the reserved test set after selection. Measure CPU batch-one p50/p95 latency over at least 500 validation examples after warm-up, including tokenization/inference; report model load time separately. These are targets, not results.
+**Final feasibility verdict:** Pending real validation and held-out test results. Select one allowed verdict only after completing the experiment plan.
 
-## 7. Results
+## Deployment
 
-**Pending — no experimental results have been measured.** Do not fill this table with proposed targets or illustrative values.
+**Not deployed.** Preferred target is a free public Hugging Face Space with local CPU inference; paid hosting is prohibited. If a free public Space is unavailable, validate locally and place the startup line, one valid prediction, and two error messages in `reports/app_check.txt`. The Gradio app is Stebin-owned and unfinished. The account's Space eligibility and local app check are unverified.
 
-| Model | Seed(s) | Validation Macro F1 | Validation accuracy | CPU p50/p95 (ms/document) | Load time | Final test Macro F1 |
-|---|---|---:|---:|---:|---:|---:|
-| Majority class | Pending | Pending | Pending | Pending | Pending | Reserved |
-| TF-IDF + Logistic Regression | Pending | Pending | Pending | Pending | Pending | Reserved |
-| TF-IDF + Linear SVM | Pending | Pending | Pending | Pending | Pending | Reserved |
-| Lightweight Hugging Face | Pending | Pending | Pending | Pending | Pending | Reserved |
+## Technical risks that remain
 
-## 8. Error analysis
+| Risk | Evidence/status | Mitigation or fallback | Owner |
+|---|---|---|---|
+| English quota shortfall or Hub HTTP 429 | Per-class English counts and full subset are Pending; earlier download attempts encountered rate limits. | Pinned Parquet, selective columns, external cache, bounded retries/backoff; disclose shortfall without altering quotas. | Ibrahim |
+| Template/source-record leakage | Issuer-held-out split is documented, but source records, templates, products, and counterparties can recur. Full audit Pending. | Check IDs, exact/near text, templates, source records, label metadata; title-masked ablation. | Ibrahim |
+| Synthetic-data domain gap and privacy-shaped fields | Publisher describes generated data based on sample databases; this does not establish operational validity or privacy safety. | Restrict use to academic feasibility and human review; no confidential uploads; require an approved de-identified pilot before real use. | Team |
+| Quality/latency target miss | No model or CPU latency results exist. | Report miss honestly; compare classical/smaller models; never tune on test. | Team |
+| Free public hosting unavailable | Team account eligibility and public deployment have not been tested. | Use the required local app check artifact; no paid hosting. | Stebin |
 
-**Pending.** Review at least 10 incorrect validation predictions without publishing raw documents. Report at least two evidence-backed patterns, confusion/classwise metrics, and whether title masking changes performance.
+## Plan for the capstone
 
-## 9. Discussion, limitations, and ethics
+1. Ibrahim completes pinned, selective acquisition; English quota counts; reproducible sampling; leakage guards; feature/baseline/classical implementations; and DATA.md.
+2. Stebin implements the pretrained adapter, verified external Hub revision/checksum path where applicable, shared prediction interface, Gradio app, and deployment or local fallback check.
+3. Muharrem integrates both modules, runs repeated seeds, freezes the validation selection, and performs the single final test campaign using the exact integrity-verified registry version.
+4. The team reviews at least ten validation errors when available, records two evidence-based findings, fills results and risk evidence, assigns the verdict from measured outcomes, and checks the final report against the course handout.
 
-**Pending.** Discuss synthetic-data domain gap, label and template leakage, issuer transfer, English coverage, extraction quality, privacy-shaped values, classwise errors, model size, CPU latency, and limits on generalization. Do not claim production readiness.
+## Team and sources
 
-## 10. Feasibility conclusion and future work
-
-**Pending.** Declare pass/fail against the explicit criteria in [SCOPE.md](SCOPE.md), disclose misses, and identify the required approved de-identified pilot before any real-data use.
-
-## Deployment status
-
-**Not deployed.** Future deployment target is a public Gradio Space on CPU. Confirm account eligibility, pin Python/Gradio/model revision, include app and dependencies, disable persistence/text logging, add a confidentiality warning, and measure cold start and CPU latency before linking the Space.
-
-## Team contributions
-
-- **Muharrem Kaya:** configuration, contracts, experiment tracking, registry, model cards, report integration, orchestration.
-- **Ibrahim Gebrel:** dataset acquisition/sampling/leakage checks, data card, features, baseline and classical models.
-- **Stebin George:** pretrained model, prediction interface, Gradio app, deployment.
-- **Independent review:** Pending; record reviewer, date, and reviewed changes.
-
-## References and appendices
-
-**Pending.** Add dataset/license references, software versions, model references and immutable revisions, experiment tables, classwise metrics, latency methodology, redacted error analysis, and reproducibility instructions.
+- **Muharrem Kaya (`matthewkaya`):** contracts, configuration, tracking, registry, cards, training/evaluation orchestration, integration, and this report integration.
+- **Ibrahim Gebrel (GitHub username pending verification):** data acquisition, sampling, leakage controls, features, baseline, classical models, and DATA.md. The repository's public collaborator/contributor lists currently show only `matthewkaya`; no handle is inferred.
+- **Stebin George (GitHub username pending verification):** pretrained adapter, prediction interface, Gradio app, and deployment/local fallback. The repository's public collaborator/contributor lists currently show only `matthewkaya`; no handle is inferred.
+- **Dataset and license:** [Pinned dataset card](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2/tree/0e9f5198e7e09f858834e544f96ec12436fdbb5e); [pinned size metadata](https://datasets-server.huggingface.co/size?dataset=AyoubChLin%2FCompany-document-dataset-v2&revision=0e9f5198e7e09f858834e544f96ec12436fdbb5e).
+- **Software and evaluation configuration:** Python 3.12.15 Conda environment and pinned requirements; see `environment.yml`, `requirements.txt`, `configs/base.yaml`.
+- **Course handout and independent audit report:** Not present in this repository; final rubric alignment and the original Gemini audit details remain to be checked by the team.

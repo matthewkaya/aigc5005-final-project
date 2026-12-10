@@ -294,6 +294,8 @@ class ExperimentTracker:
             "training_duration_seconds": None,
             "library_versions": safe_versions,
             "failure_type": None,
+            "registered_model_version": None,
+            "external_model_revision": None,
         }
         self._save(record, exclusive=True)
         return RunHandle(run_id=run_id)
@@ -308,6 +310,8 @@ class ExperimentTracker:
         library_versions: dict[str, str] | None = None,
         final_test_metrics: dict[str, float] | None = None,
         final_selection_complete: bool = False,
+        registered_model_version: str | None = None,
+        external_model_revision: str | None = None,
     ) -> None:
         """Mark success and store aggregate metrics; test metrics need explicit final release."""
 
@@ -329,6 +333,18 @@ class ExperimentTracker:
             ):
                 raise TrackingError("library_versions must map package names to version strings")
             record["library_versions"] = versions
+        if registered_model_version is not None:
+            if not isinstance(registered_model_version, str) or not re.fullmatch(
+                r"v\d{4,}", registered_model_version
+            ):
+                raise TrackingError("registered_model_version must be an immutable version ID")
+            record["registered_model_version"] = registered_model_version
+        if external_model_revision is not None:
+            if not isinstance(external_model_revision, str) or not re.fullmatch(
+                r"[0-9a-f]{40}", external_model_revision
+            ):
+                raise TrackingError("external_model_revision must be a pinned Hub commit hash")
+            record["external_model_revision"] = external_model_revision
         if final_test_metrics is not None:
             if (
                 not final_selection_complete
@@ -399,6 +415,8 @@ class ExperimentTracker:
             "training_duration_seconds",
             "library_versions",
             "failure_type",
+            "registered_model_version",
+            "external_model_revision",
         ]
         rows: list[dict[str, Any]] = []
         for path in sorted(self.records_dir.glob("*.json")):

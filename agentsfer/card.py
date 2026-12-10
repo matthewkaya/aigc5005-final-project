@@ -129,6 +129,8 @@ class ModelCardGenerator:
             raise ModelCardError("Registry dataset details do not match the tracked experiment")
         if run.get("model_name") != metadata.get("model_name"):
             raise ModelCardError("Registry model name does not match the tracked experiment")
+        if run.get("registered_model_version") not in (None, version):
+            raise ModelCardError("Tracked run is linked to a different registry version")
         if metadata.get("artifact_type") not in {
             "classical",
             "huggingface",
@@ -162,6 +164,11 @@ class ModelCardGenerator:
                 external_model.get("revision"), str
             ):
                 raise ModelCardError("External model reference is incomplete")
+            if run.get("external_model_revision") not in (
+                None,
+                external_model["revision"],
+            ):
+                raise ModelCardError("Tracked Hub revision does not match the registry reference")
         registry_metrics = _sanitize_mapping(metadata.get("metrics", {}), "registry metrics")
         training_metrics = _sanitize_mapping(run.get("training_metrics", {}), "training metrics")
         validation_metrics = _sanitize_mapping(

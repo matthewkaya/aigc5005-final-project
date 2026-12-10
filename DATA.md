@@ -1,22 +1,20 @@
-# Data Card: Company Documents v2
+# Data card: Agentsfer Business Document Classification
 
-> **Status:** Preliminary, partially verified. The 8,000-document subset has not been created. Sections marked **Pending** require dataset-owner validation. The course-specific data-card rubric was not present in this repository; align this scaffold to the handout before submission.
+> **Status:** Preliminary. Metadata and bounded train/validation observations are verified; the planned 8,000-row English subset, corpus-wide leakage audit, and subset fingerprint are unfinished. Sections marked **Pending** belong to Ibrahim's data work. Do not treat planned checks as findings.
 
-## Dataset identity and source
+## Source and licence
 
-- **Dataset:** [AyoubChLin/Company-document-dataset-v2](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2)
-- **Pinned revision:** `0e9f5198e7e09f858834e544f96ec12436fdbb5e`
-- **License:** Hub card declares Apache-2.0 for generated documents; consult the card for source-database license details.
-- **Verified metadata:** dataset-server reports 13 document-type configurations and 32 columns for document-text configurations. The `scans` configuration is a distinct 11-column view. Counts below come from the pinned dataset-server `size` response, not downloaded test records.
-- **Count source:** [pinned dataset-server size metadata](https://datasets-server.huggingface.co/size?dataset=AyoubChLin%2FCompany-document-dataset-v2&revision=0e9f5198e7e09f858834e544f96ec12436fdbb5e).
+- **Source:** [AyoubChLin/Company-document-dataset-v2](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2), revision `0e9f5198e7e09f858834e544f96ec12436fdbb5e`.
+- **License:** the pinned Hub card declares Apache-2.0 for the code and generated documents. Four source databases carry separate licenses: Northwind MIT, AdventureWorks MIT, Chinook MIT, and Sakila BSD-2; confirm source license obligations before redistribution.
+- **Evidence:** [Pinned revision card](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2/tree/0e9f5198e7e09f858834e544f96ec12436fdbb5e) and [dataset-server size metadata](https://datasets-server.huggingface.co/size?dataset=AyoubChLin%2FCompany-document-dataset-v2&revision=0e9f5198e7e09f858834e544f96ec12436fdbb5e). The card describes synthetic, born-digital documents from four open sample databases with issuing companies generated synthetically.
 
-## Population and instances
+## Kind of data
 
-One row represents a generated business document with extracted text and structured/source fields. Relevant configured fields include `file_content`, `document_type`, `locale`, `split`, `company`, and `source`. Only `file_content` is permitted as model input; IDs, issuer/source, split/language, structured fields, filenames, and PDF metadata are excluded.
+Each document row contains an embedded PDF, extracted text, generated business fields, and layout/extraction annotations. The project task uses English extracted text to classify eight business document types. The classifier input boundary is only `file_content`; no structured metadata is passed to a model. Dataset records may contain realistic-looking names, addresses, tax identifiers, amounts, and counterparties despite being described as synthetic.
 
-## Raw row counts by selected category
+## Size and columns
 
-Counts are before English filtering and sampling. The category configurations are views in addition to the combined `all` view; do not add both to estimate unique corpus rows.
+The source card reports 353,580 document PDFs overall. Pinned dataset-server metadata reports the following counts for the eight selected category configurations; they are before English filtering and are configuration views, not additional rows to add to the combined `all` configuration.
 
 | Category | Train | Validation | Test |
 |---|---:|---:|---:|
@@ -28,39 +26,65 @@ Counts are before English filtering and sampling. The category configurations ar
 | receipt | 12,105 | 2,218 | 2,133 |
 | shipping_order | 35,182 | 6,274 | 6,291 |
 | work_order | 31,152 | 5,782 | 5,691 |
-| **Sum of selected category views** | **255,840** | **46,424** | **46,268** |
+| **Selected configuration-view sum** | **255,840** | **46,424** | **46,268** |
 
-These are raw counts; the number of English rows per class and split has not yet been measured. Do not infer that the English quotas are met from raw counts.
+Pinned invoice text configuration metadata exposes 32 columns. The following inventory records the project policy. “Known at prediction time” means available to the text-classifier call after extraction, not merely present in the source row. **Pending:** Ibrahim must verify nullability and exact fields against every selected configuration before data preparation.
 
-## Sampling and split policy
+| Column | Meaning | Known at prediction time? | Used? | Reason if not used |
+|---|---|---|---|---|
+| `pdf` | Embedded source PDF | No | No | OCR/PDF handling is outside this classifier boundary. |
+| `file_name` | Dataset path-like filename | No | No | Excluded to avoid filename/template shortcuts. |
+| `doc_id` | Document identifier | No | No | Audit/leakage guard only; never a feature. |
+| `split` | Official train/validation/test assignment | No | No | Split control only; never a feature. |
+| `document_type` | Generator's exact gold category label | No | Target only | Label, not model input. |
+| `source` | Source database name | No | No | Potential source-record leakage. |
+| `variant` | Generated document variant | No | No | Potential template/label leakage. |
+| `company` | Synthetic issuer identifier | No | No | Issuer holdout/audit only. |
+| `company_name` | Issuer display name | No | No | Metadata excluded; possible shortcut. |
+| `company_sector` | Issuer business sector | No | No | Metadata excluded; possible shortcut. |
+| `company_country` | Issuer country | No | No | Metadata excluded; possible shortcut. |
+| `company_city` | Issuer city | No | No | Metadata excluded; possible shortcut. |
+| `company_tax_id` | Issuer tax identifier field | No | No | Privacy-shaped metadata excluded. |
+| `company_locale` | Issuer locale | No | No | Language/issuer metadata excluded. |
+| `company_currency` | Issuer currency | No | No | Structured metadata excluded. |
+| `number` | Document number | No | No | Identifier/structured value excluded. |
+| `issue_date` | Document issue date | No | No | Structured value excluded. |
+| `currency` | Document currency | No | No | Structured value excluded. |
+| `total` | Document total | No | No | Structured value excluded. |
+| `items_count` | Item count | No | No | Structured value excluded. |
+| `counterparty_role` | Counterparty role | No | No | Structured/source metadata excluded. |
+| `counterparty_name` | Counterparty name | No | No | Privacy-shaped metadata excluded. |
+| `layout` | Letterhead layout family | No | No | Potential template leakage. |
+| `theme` | Document color theme | No | No | Potential template leakage. |
+| `locale` | Document language | No | No | Used only to filter English before modeling. |
+| `pages` | Page count | No | No | Document metadata excluded. |
+| `extracted_data` | Gold fields serialized as JSON | No | No | Direct label/target leakage risk. |
+| `file_content` | Extracted text in reading order | Yes | Yes | Sole permitted model input. |
+| `options` | Generated content variation data | No | No | Potential generation/template leakage. |
+| `rendered` | Gold fields as printed, serialized | No | No | Direct target leakage risk. |
+| `boxes` | Gold-field PDF coordinates | No | No | Annotation metadata excluded. |
+| `words` | Words and page bounding boxes | No | No | Extraction/layout annotations excluded. |
 
-- Filter `locale == "en"`; preserve official issuer-held-out train, validation, and test partitions.
-- Sampling seed: `42`.
-- Targets: 750/category train (6,000), 150/category validation (1,200), 100/category test (800).
-- Preserve the test partition for one final evaluation after model selection. No test document contents have been used for development.
-- **Pending:** implement bounded download, sampling, split integrity, issuer overlap, duplicate, and template/source leakage reports. The full subset has not been created.
+The separate `scans` configuration is a page-image view and has a different 11-column schema; it is out of scope. The project has not yet independently verified the entire field inventory across all selected document-type configs.
 
-## Observed sample evidence
+## Label
 
-A previous bounded sample of 800 selected-category rows per train and validation split had non-empty text, no duplicate IDs or exact duplicate texts within the respective sample, and no sampled issuer overlap. Train locale counts were 502 English/298 French; validation locale counts were 771 English/29 French. This sample does not establish corpus-wide cleanliness or English quota sufficiency.
+`document_type` is the target. The dataset card describes the labels as exact gold labels produced by the document generator and reports self-checks that generated gold values occur in PDF text. The category configuration and row-level `document_type` are both provenance evidence; sampling must verify they agree. The project selects credit note, invoice, packing slip, purchase order, quote, receipt, shipping order, and work order. The earlier nine-label viewer discrepancy versus thirteen documented type configurations remains unresolved pending selected Parquet label checks.
 
-Two English training examples were reviewed only for structural terms. The invoice example included terms such as “bill to,” “qty,” “subtotal,” and “payment terms”; the purchase-order example included “delivery,” “qty,” and “payment terms.” These summaries omit all field values and identifiers; raw text is not reproduced here.
+## Quality
 
-## Collection, preprocessing, and label quality
+**Verified sample observations:** an earlier bounded sample of 800 selected-category rows each from train and validation had non-empty text, no duplicate IDs or exact duplicate text within each sample, and no sampled issuer overlap. It contained 502 English/298 French train rows and 771 English/29 French validation rows. Two English training examples were summarized without field values: invoice text included “bill to,” “qty,” “subtotal,” “payment terms”; purchase-order text included “delivery,” “qty,” and “payment terms.” These samples do not establish corpus-wide quality or English quota sufficiency.
 
-- **Pending:** pinned selective Parquet acquisition with cache outside the repository, bounded retries/backoff, and column projection.
-- **Pending:** null/empty text treatment, label normalization, category counts after English filtering, and class-balanced selection.
-- **Pending:** title-masked shortcut analysis, source/template/near-duplicate audit, and reproducible sample fingerprint.
-- The documented thirteen type configurations versus an earlier nine-label viewer discrepancy remains unresolved at the viewer level; use actual pinned Parquet labels for validation.
+**Pending checks:** per-class English availability; missing/empty values; category/config-label agreement; cross-split IDs; exact and near duplicates; issuer separation; source-record and template overlap; title shortcut ablation; reproducible subset fingerprint. The intended seed-42 quotas are 750/category train (6,000), 150/category validation (1,200), and 100/category test (800). No subset has been created.
 
-## Privacy, consent, and risks
+## Bias and privacy
 
-The dataset is described as synthetic/generated. Synthetic content can still contain realistic personal or business-shaped fields and does not prove privacy safety. The prototype will not copy source rows into reports, logs, cards, or the public demo. No confidential user uploads are permitted. The final data audit and source database license review are **Pending**.
+The data is synthetic and derived from four sample databases. It does not represent operational business data, all jurisdictions, company vocabularies, languages, document layouts, or OCR quality. Dataset documentation says issuer splits are grouped, while sources, products, counterparties, layouts, and themes can recur across splits. Synthetic fields can still resemble personal or confidential information. Exclude employment/payslip categories, do not publish row values, do not persist or log submitted text, and prohibit confidential uploads.
 
-## Bias, representativeness, and intended use
+## Fingerprint
 
-The subset covers eight selected English document types and uses issuer-held-out evaluation. It does not represent all jurisdictions, languages, companies, real operational records, or document quality. Use results only as an academic feasibility assessment and human-review aid.
+**Pending.** No fingerprint exists because the reproducible English subset has not been built. When created, record a SHA-256 over a canonical manifest containing pinned revision, categories, official split, filter, per-class sampled IDs, seed, and preprocessing version. Keep raw IDs private and out of public reports.
 
-## Ownership and remaining work
+## Confidentiality statement
 
-Ibrahim Gebrel owns dataset acquisition, sampling, leakage checks, and the completed data audit. Muharrem Kaya owns this card's integration into the final report. No data module or subset was created in this review phase.
+No confidential or personal production documents are authorized. The training corpus is described by its publisher as synthetic; this does not establish that every generated value is privacy-safe. Reports and model cards must contain aggregates and redacted error analysis only. The application must not persist or log input text.
