@@ -46,6 +46,8 @@ Runtime Python packages are pinned in `requirements.txt`; development tools are 
 
 `agentsfer.config.load_config()` loads the typed settings from `configs/base.yaml` and validates the pinned dataset revision, eight official categories, positive per-split quotas, text-only model inputs, issuer-held-out split policy, reserved test set, privacy settings, and evaluation limits. The loader raises `ConfigurationError` with the relevant configuration path when a value is invalid. Configuration values can be overridden without editing YAML using `AGENTSFER__SECTION__KEY` environment variables; nested mapping keys add another `__`, and list values are comma-separated. For example, `AGENTSFER__PROJECT__RANDOM_SEED=73` and `AGENTSFER__DATASET__TARGET_ROWS_PER_CATEGORY__TRAIN=700`. No credential or secret settings are defined.
 
+`agentsfer.tracking.ExperimentTracker` stores one JSON record per run and refreshes `reports/results.csv`. It records aggregate training/validation metrics, run state, timing, seeds, and data/config fingerprints; it rejects sensitive metadata keys and text-like values and stores only exception types for failures. Test metrics require an explicit final-selection flag. Do not put user-derived values in model identifiers, fingerprints, hyperparameters, or library metadata.
+
 ## Data and model policy
 
 The Hub declares Apache-2.0 for the generated documents; source database licenses are listed in the dataset card. Fetch pinned Parquet shards only, project the required columns, and cache outside the repository. Ignore raw datasets, secrets, caches, and model weights. Only `file_content` may be used as model input. Do not inspect the test split or use test scores during model development or selection.
