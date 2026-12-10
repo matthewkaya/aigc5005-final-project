@@ -41,6 +41,9 @@ models:
     - lightweight_huggingface
   pretrained_training_seeds: [17, 42, 73, 101, 2025]
 
+reproducibility:
+  deterministic_algorithms: true
+
 evaluation:
   primary_metric: macro_f1
   validation_macro_f1_target: 0.85
@@ -53,6 +56,18 @@ evaluation:
   cpu_latency_percentiles: [50, 95]
   warmup_runs: 20
   final_test_evaluation_only_after_selection: true
+
+tracking:
+  enabled: true
+  directory: reports/experiments
+  log_metrics: true
+  log_text: false
+  log_predictions: false
+
+registry:
+  directory: registry
+  model_cards_directory: registry/model_cards
+  save_model_weights: false
 
 deployment:
   target: huggingface_spaces
