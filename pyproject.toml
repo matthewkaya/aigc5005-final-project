@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentsfer-document-routing"
+version = "0.1.0"
+description = "Local text classification feasibility prototype for Agentsfer"
+requires-python = ">=3.12,<3.13"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["agentsfer*"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["agentsfer", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+pythonpath = ["."]

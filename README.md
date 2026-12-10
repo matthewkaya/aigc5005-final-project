@@ -1,1 +1,53 @@
+# Agentsfer document routing capstone
 
+An academic feasibility prototype for local business-document classification. The system consumes extracted English text and predicts one of eight operational document types. It does not perform OCR or automatically route files.
+
+## Scope and status
+
+See [SCOPE.md](SCOPE.md) for the approved data scope, risks, targets, and team ownership. The dataset is pinned to `AyoubChLin/Company-document-dataset-v2` revision `0e9f5198e7e09f858834e544f96ec12436fdbb5e`, with English-only target quotas of 6,000 train, 1,200 validation, and 800 test records. The official issuer-held-out splits are preserved; test data is reserved for final evaluation. The full subset, models, and public Space have **not** been created yet.
+
+Phase 2 verified public Hub metadata for 13 document-type configurations and a 32-column schema. In a bounded sample of 800 selected-category records per train and validation split, all sampled text fields were non-empty; no duplicate IDs or exact duplicate texts were found within either sample, and sampled issuers did not overlap. Train sample language counts were 502 English/298 French; validation was 771 English/29 French. These are sample observations only, not corpus-wide measurements.
+
+## Project structure
+
+```text
+agentsfer/
+    __init__.py
+    contracts.py
+    models/
+        __init__.py
+configs/
+    base.yaml
+tests/
+registry/       # tracked metadata/model cards; never raw model weights
+reports/        # tracked reports and aggregate results; no raw documents
+app.py          # public Hugging Face Space entry point (planned)
+```
+
+## Environment
+
+Create the Python 3.12 Conda environment (CPU-only PyTorch wheel):
+
+```bash
+conda env create -f environment.yml
+conda activate agentsfer
+```
+
+Run the shared-contract checks and lint:
+
+```bash
+pytest
+ruff check .
+```
+
+Runtime Python packages are pinned in `requirements.txt`; development tools are pinned in `requirements-dev.txt`. `environment.yml` pins Python and pip from conda-forge. PyTorch is pinned to the official CPU wheel index so the environment does not install CUDA dependencies.
+
+## Data and model policy
+
+The Hub declares Apache-2.0 for the generated documents; source database licenses are listed in the dataset card. Fetch pinned Parquet shards only, project the required columns, and cache outside the repository. Ignore raw datasets, secrets, caches, and model weights. Only `file_content` may be used as model input. Do not inspect the test split or use test scores during model development or selection.
+
+The primary metric is Macro F1. Validation Macro F1 ≥0.85 is a proposed feasibility target; CPU prediction under five seconds per document is an acceptance limit. Neither has been measured. The final selected model is evaluated once on the reserved test split. The error report must analyze at least 10 incorrect validation predictions and include at least two evidence-backed findings.
+
+## Public demo
+
+The planned deployment is a public Hugging Face Space with local CPU inference. The demo must not persist or log submitted text and must warn users not to submit confidential documents. Deployment and results will be linked here after they exist.

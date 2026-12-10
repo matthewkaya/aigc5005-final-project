@@ -1,0 +1,48 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+
+# Python and tooling caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.tox/
+.venv/
+venv/
+env/
+conda-meta/
+
+# Hugging Face and model caches/weights
+.cache/
+cache/
+hf_cache/
+models/cache/
+models/weights/
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.onnx
+
+# Raw/derived documents and local datasets
+data/raw/
+data/processed/
+datasets/raw/
+datasets/processed/
+*.parquet
+*.pdf
+*.zip
+
+# OS/editor artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.ipynb_checkpoints/
+
+# Keep registry/ and reports/ tracked; only generated caches/secrets are ignored.

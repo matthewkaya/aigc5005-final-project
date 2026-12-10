@@ -1,0 +1,61 @@
+project:
+  name: agentsfer-document-routing
+  random_seed: 42
+  language: en
+
+dataset:
+  repository: AyoubChLin/Company-document-dataset-v2
+  revision: 0e9f5198e7e09f858834e544f96ec12436fdbb5e
+  license: Apache-2.0
+  text_column: file_content
+  label_column: document_type
+  language_column: locale
+  language_value: en
+  split_column: split
+  issuer_column: company
+  source_column: source
+  categories:
+    - credit_note
+    - invoice
+    - packing_slip
+    - purchase_order
+    - quote
+    - receipt
+    - shipping_order
+    - work_order
+  target_rows_per_category:
+    train: 750
+    validation: 150
+    test: 100
+  preserve_official_issuer_splits: true
+  test_access:
+    allow_during_development: false
+    allow_for_model_selection: false
+
+models:
+  text_only: true
+  candidates:
+    - majority_class
+    - tfidf_logistic_regression
+    - tfidf_linear_svm
+    - lightweight_huggingface
+  pretrained_training_seeds: [17, 42, 73, 101, 2025]
+
+evaluation:
+  primary_metric: macro_f1
+  validation_macro_f1_target: 0.85
+  effective_tie_delta: 0.01
+  analyze_incorrect_predictions_minimum: 10
+  error_analysis_findings_minimum: 2
+  cpu_latency_seconds_maximum: 5.0
+  cpu_latency_batch_size: 1
+  cpu_latency_measurements_minimum: 500
+  cpu_latency_percentiles: [50, 95]
+  warmup_runs: 20
+  final_test_evaluation_only_after_selection: true
+
+deployment:
+  target: huggingface_spaces
+  visibility: public
+  persist_user_text: false
+  log_user_text: false
