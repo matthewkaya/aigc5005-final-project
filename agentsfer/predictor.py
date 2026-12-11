@@ -11,11 +11,6 @@ from typing import Any
 
 from agentsfer.config import AppConfig, load_config
 from agentsfer.contracts import Prediction
-from agentsfer.models.pretrained import (
-    MAX_DOCUMENT_CHARACTERS,
-    PretrainedModelError,
-    build_adapter,
-)
 from agentsfer.registry import (
     ArtifactIntegrityError,
     ArtifactNotFoundError,
@@ -25,6 +20,7 @@ from agentsfer.registry import (
 
 _VERSION_PATTERN = re.compile(r"^v(\d{4,})$")
 _DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "base.yaml"
+_DEFAULT_MAX_CHARACTERS = 20_000
 
 
 class PredictorError(ValueError):
@@ -53,7 +49,7 @@ class Predictor:
 
         env = os.environ if environ is None else environ
         config_path = Path(env.get("AGENTSFER_CONFIG", str(_DEFAULT_CONFIG)))
-        config = load_config(config_path, env={})
+        config = load_config(config_path, env=dict(env))
         root = (
             Path(env["AGENTSFER_REGISTRY_DIRECTORY"])
             if env.get("AGENTSFER_REGISTRY_DIRECTORY")
@@ -77,12 +73,10 @@ class Predictor:
             model = _load_selected_model(registry, version, metadata, config)
         except (ArtifactNotFoundError, ArtifactIntegrityError, RegistryError) as exc:
             raise PredictorError(str(exc)) from exc
-        except PretrainedModelError as exc:
-            raise PredictorError(str(exc)) from exc
         settings = metadata.get("model_settings", {})
-        limit = settings.get("max_characters", MAX_DOCUMENT_CHARACTERS)
+        limit = settings.get("max_characters", _DEFAULT_MAX_CHARACTERS)
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
-            limit = MAX_DOCUMENT_CHARACTERS
+            limit = _DEFAULT_MAX_CHARACTERS
         return cls(model, version=version, root=registry.root, max_document_characters=limit)
 
     def predict(self, text: object) -> Prediction:
@@ -98,8 +92,9 @@ class Predictor:
             )
         try:
             return self.model.predict(text)
-        except PretrainedModelError as exc:
-            raise PredictorError(str(exc)) from exc
+        except Exception as exc:
+            _raise_if_pretrained_error(exc)
+            raise
 
     def describe(self, text: object) -> str:
         """Format a prediction without repeating the submitted document."""
@@ -136,16 +131,20 @@ def _load_selected_model(
 ) -> Any:
     artifact_type = metadata.get("artifact_type")
     model_name = str(metadata.get("model_name", ""))
-    if artifact_type == "huggingface":
+    if artifact_type in {"huggingface", "huggingface_external"}:
+        from agentsfer.models.pretrained import PretrainedModelError, build_adapter
+
         adapter = build_adapter("lightweight_huggingface", config)
-        return registry.load_verified(version, adapter.deserialize_model)
-    if artifact_type == "huggingface_external":
-        adapter = build_adapter("lightweight_huggingface", config)
-        return registry.load_external_verified(
-            version,
-            adapter.resolve_external_artifact,
-            adapter.deserialize_model,
-        )
+        try:
+            if artifact_type == "huggingface_external":
+                return registry.load_external_verified(
+                    version,
+                    adapter.resolve_external_artifact,
+                    adapter.deserialize_model,
+                )
+            return registry.load_verified(version, adapter.deserialize_model)
+        except PretrainedModelError as exc:
+            raise PredictorError(str(exc)) from exc
     if artifact_type == "classical":
         try:
             classical = importlib.import_module("agentsfer.classical")
@@ -160,3 +159,11 @@ def _load_selected_model(
             )
         return registry.load_verified(version, factory(model_name, config).deserialize_model)
     raise PredictorError(f"Unsupported model artifact type: {artifact_type}.")
+
+
+def _raise_if_pretrained_error(exc: Exception) -> None:
+    if (
+        type(exc).__module__ == "agentsfer.models.pretrained"
+        and type(exc).__name__ == "PretrainedModelError"
+    ):
+        raise PredictorError(str(exc)) from exc

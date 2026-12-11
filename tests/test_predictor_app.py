@@ -5,11 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from agentsfer.config import load_config
+from agentsfer.config import ConfigurationError, load_config
 from agentsfer.contracts import Prediction
 from agentsfer.predictor import Predictor, PredictorError
 from agentsfer.registry import VersionedModelRegistry
-from app import classify
+from app import classify, listen_address
 
 from tests.test_pretrained import _fitted_classifier
 
@@ -91,6 +91,24 @@ def test_selected_huggingface_version_loads_through_the_registry(tmp_path: Path)
     assert predictor.version == version
     assert prediction.label in labels
     assert abs(sum(prediction.scores.values()) - 1.0) < 1e-6
+
+
+def test_configuration_overrides_still_apply(tmp_path: Path) -> None:
+    with pytest.raises(ConfigurationError, match="eight unique categories"):
+        Predictor.from_environment(
+            {
+                "AGENTSFER_REGISTRY_DIRECTORY": str(tmp_path),
+                "AGENTSFER__DATASET__CATEGORIES": "invoice",
+            }
+        )
+
+
+def test_listen_address_stays_local_unless_the_space_sets_it() -> None:
+    assert listen_address({}) == ("127.0.0.1", 7860)
+    assert listen_address({"GRADIO_SERVER_NAME": "0.0.0.0", "GRADIO_SERVER_PORT": "7860"}) == (
+        "0.0.0.0",
+        7860,
+    )
 
 
 def test_missing_version_names_the_requested_version_and_does_not_guess(tmp_path: Path) -> None:
