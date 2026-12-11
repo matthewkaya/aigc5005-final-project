@@ -7,7 +7,9 @@ from collections.abc import Iterable
 
 from agentsfer.contracts import DatasetSplit, DataSplit, DocumentRecord
 
+# ============================================================
 # Pinned dataset acquisition settings
+# ============================================================
 
 DATASET_ID = "AyoubChLin/Company-document-dataset-v2"
 
@@ -36,6 +38,11 @@ PROJECTED_COLUMNS = (
     "theme",
     "file_content",
 )
+
+
+# ============================================================
+# Deterministic document sampling
+# ============================================================
 
 
 def sample_documents(
@@ -82,7 +89,15 @@ def sample_documents(
 
     selected = sorted(eligible, key=sampling_key)[:quota]
 
-    return DatasetSplit(name=split, records=tuple(selected))
+    return DatasetSplit(
+        name=split,
+        records=tuple(selected),
+    )
+
+
+# ============================================================
+# Pinned Parquet shard discovery
+# ============================================================
 
 
 def list_parquet_shards(
@@ -117,6 +132,11 @@ def list_parquet_shards(
     return shards
 
 
+# ============================================================
+# Dataset schema inspection
+# ============================================================
+
+
 def inspect_parquet_schema(
     label: str,
     split: DataSplit,
@@ -148,19 +168,35 @@ def inspect_parquet_schema(
         return {field.name: str(field.type) for field in schema}
 
 
-def read_projected_rows(label: str, split: DataSplit):
+# ============================================================
+# Controlled projected data reader
+# ============================================================
+
+
+def read_projected_rows(
+    label: str,
+    split: DataSplit,
+    *,
+    allow_test: bool = False,
+):
     """Read English documents from revision-specific cached shards."""
     import pyarrow.parquet as pq
 
     split = DataSplit(split)
 
-    if split == DataSplit.TEST:
+    if split == DataSplit.TEST and not allow_test:
         raise ValueError("Test acquisition is deferred until final evaluation")
 
     shards = list_parquet_shards(label, split)
 
     for shard in shards:
-        cache_file = cache_projected_shard(shard)
+        if split == DataSplit.TEST:
+            cache_file = cache_projected_shard(
+                shard,
+                allow_test=True,
+            )
+        else:
+            cache_file = cache_projected_shard(shard)
 
         parquet = pq.ParquetFile(cache_file)
 
@@ -177,6 +213,11 @@ def read_projected_rows(label: str, split: DataSplit):
 
                 if row["locale"] == "en":
                     yield row
+
+
+# ============================================================
+# Network retry and bounded backoff
+# ============================================================
 
 
 def retry_operation(
@@ -231,6 +272,11 @@ def retry_operation(
         time.sleep(delay)
 
 
+# ============================================================
+# External dataset cache
+# ============================================================
+
+
 def get_dataset_cache_dir():
     """Create a revision-specific cache outside the repository."""
     import os
@@ -264,7 +310,11 @@ def get_dataset_cache_dir():
     return cache_dir
 
 
-def cache_projected_shard(shard: str):
+def cache_projected_shard(
+    shard: str,
+    *,
+    allow_test: bool = False,
+):
     """Cache selected Parquet columns outside the repository."""
     import tempfile
     from pathlib import Path
@@ -275,7 +325,7 @@ def cache_projected_shard(shard: str):
     if not shard.startswith("data/") or not shard.endswith(".parquet"):
         raise ValueError("Invalid dataset shard")
 
-    if Path(shard).name.startswith("test-"):
+    if Path(shard).name.startswith("test-") and not allow_test:
         raise ValueError("Test acquisition is deferred")
 
     cache_dir = get_dataset_cache_dir()
@@ -337,3 +387,376 @@ def cache_projected_shard(shard: str):
             temporary_path.unlink(missing_ok=True)
 
     return retry_operation(acquire)
+
+
+# ============================================================
+# DocumentRecord conversion and validation
+# ============================================================
+
+
+def row_to_document_record(row: dict) -> DocumentRecord:
+    """Convert a projected dataset row into a validated document record."""
+
+    required_fields = (
+        "doc_id",
+        "split",
+        "document_type",
+        "locale",
+        "company",
+        "source",
+        "file_content",
+    )
+
+    for field in required_fields:
+        value = row.get(field)
+
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"Missing or invalid required field: {field}")
+
+    if row["document_type"] not in DOCUMENT_LABELS:
+        raise ValueError("Unsupported document label")
+
+    if row["locale"] != "en":
+        raise ValueError("Only English documents are supported")
+
+    variant = row.get("variant")
+
+    if variant is not None and not isinstance(variant, str):
+        raise ValueError("Invalid document variant")
+
+    return DocumentRecord(
+        doc_id=row["doc_id"],
+        split=DataSplit(row["split"]),
+        document_type=row["document_type"],
+        locale=row["locale"],
+        company=row["company"],
+        source=row["source"],
+        file_content=row["file_content"],
+        variant=variant,
+    )
+
+
+# ============================================================
+# Dataset sampling policy
+# ============================================================
+
+TRAIN_QUOTA = 750
+VALIDATION_QUOTA = 150
+TEST_QUOTA = 100
+
+DEFAULT_SAMPLING_SEED = 42
+
+
+def build_sampled_split(
+    split: DataSplit,
+    quota: int,
+    seed: int = DEFAULT_SAMPLING_SEED,
+    *,
+    allow_test: bool = False,
+) -> DatasetSplit:
+    """Construct a balanced English dataset partition."""
+
+    split = DataSplit(split)
+
+    if split == DataSplit.TEST and not allow_test:
+        raise ValueError("Test acquisition is deferred until final evaluation")
+
+    if quota <= 0:
+        raise ValueError("Sampling quota must be positive")
+
+    selected_records = []
+
+    for label in DOCUMENT_LABELS:
+        if split == DataSplit.TEST:
+            rows = read_projected_rows(
+                label,
+                split,
+                allow_test=True,
+            )
+        else:
+            rows = read_projected_rows(label, split)
+
+        records = (row_to_document_record(row) for row in rows)
+
+        sampled = sample_documents(
+            records=records,
+            split=split,
+            label=label,
+            quota=quota,
+            seed=seed,
+        )
+
+        selected_records.extend(sampled.records)
+
+    expected_count = len(DOCUMENT_LABELS) * quota
+
+    if len(selected_records) != expected_count:
+        raise ValueError("Unexpected sampled dataset size")
+
+    return DatasetSplit(
+        name=split,
+        records=tuple(selected_records),
+    )
+
+
+# ============================================================
+# Reproducible dataset fingerprint
+# ============================================================
+
+
+def compute_dataset_fingerprint(
+    train: DatasetSplit,
+    validation: DatasetSplit,
+    sampling_seed: int,
+    test_quota: int = TEST_QUOTA,
+) -> str:
+    """Generate a stable fingerprint without accessing test records."""
+    import json
+
+    if train.name != DataSplit.TRAIN:
+        raise ValueError("Expected official training split")
+
+    if validation.name != DataSplit.VALIDATION:
+        raise ValueError("Expected official validation split")
+
+    if test_quota <= 0:
+        raise ValueError("Test quota must be positive")
+
+    def build_manifest(partition: DatasetSplit):
+        """Create a deterministic manifest of selected documents."""
+
+        return [
+            {
+                "doc_id": record.doc_id,
+                "split": record.split.value,
+                "document_type": record.document_type,
+                "locale": record.locale,
+                "company": record.company,
+                "source": record.source,
+                "variant": record.variant,
+                "text_sha256": hashlib.sha256(record.file_content.encode("utf-8")).hexdigest(),
+            }
+            for record in sorted(
+                partition.records,
+                key=lambda item: item.doc_id,
+            )
+        ]
+
+    manifest = {
+        "fingerprint_version": 1,
+        "dataset_repository": DATASET_ID,
+        "dataset_revision": DATASET_REVISION,
+        "language": "en",
+        "categories": sorted(DOCUMENT_LABELS),
+        "sampling_seed": sampling_seed,
+        "sampling_method": "sha256_seed_doc_id_v1",
+        "preserve_official_issuer_splits": True,
+        "model_text_column": "file_content",
+        "train_count": len(train.records),
+        "validation_count": len(validation.records),
+        "test_policy": {
+            "access": "deferred_until_final_selection",
+            "quota_per_category": test_quota,
+        },
+        "train": build_manifest(train),
+        "validation": build_manifest(validation),
+    }
+
+    serialized = json.dumps(
+        manifest,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+# ============================================================
+# TrainingData integration and lazy test loader
+# ============================================================
+
+
+def load_training_data(config, sampling_seed: int):
+    """Build development data and provide a lazy held-out test loader."""
+    from functools import lru_cache
+
+    from agentsfer.train import TrainingData
+
+    settings = config.dataset
+
+    expected_settings = {
+        "repository": DATASET_ID,
+        "revision": DATASET_REVISION,
+        "license": "Apache-2.0",
+        "text_column": "file_content",
+        "label_column": "document_type",
+        "language_column": "locale",
+        "language_value": "en",
+        "split_column": "split",
+        "issuer_column": "company",
+        "source_column": "source",
+    }
+
+    for field, expected in expected_settings.items():
+        if getattr(settings, field) != expected:
+            raise ValueError(f"Unsupported dataset configuration: {field}")
+
+    if len(settings.categories) != len(DOCUMENT_LABELS) or set(settings.categories) != set(
+        DOCUMENT_LABELS
+    ):
+        raise ValueError("Configured document categories do not match")
+
+    if not settings.preserve_official_issuer_splits:
+        raise ValueError("Official issuer splits must be preserved")
+
+    if settings.test_access.allow_during_development:
+        raise ValueError("Test access during development is prohibited")
+
+    if settings.test_access.allow_for_model_selection:
+        raise ValueError("Test access during model selection is prohibited")
+
+    if not config.models.text_only:
+        raise ValueError("Only document text may be used as model input")
+
+    if not config.evaluation.final_test_evaluation_only_after_selection:
+        raise ValueError("Final test evaluation must follow model selection")
+
+    if isinstance(sampling_seed, bool) or not isinstance(sampling_seed, int) or sampling_seed < 0:
+        raise ValueError("Sampling seed must be a non-negative integer")
+
+    quotas = settings.target_rows_per_category
+
+    train_quota = quotas[DataSplit.TRAIN]
+    validation_quota = quotas[DataSplit.VALIDATION]
+    test_quota = quotas[DataSplit.TEST]
+
+    if (
+        train_quota != TRAIN_QUOTA
+        or validation_quota != VALIDATION_QUOTA
+        or test_quota != TEST_QUOTA
+    ):
+        raise ValueError("Configured quotas do not match the sampling policy")
+
+    train = build_sampled_split(
+        split=DataSplit.TRAIN,
+        quota=train_quota,
+        seed=sampling_seed,
+    )
+
+    validation = build_sampled_split(
+        split=DataSplit.VALIDATION,
+        quota=validation_quota,
+        seed=sampling_seed,
+    )
+
+    # Prevent duplicate text leakage during model development.
+
+    validate_text_leakage(train, validation)
+
+    fingerprint = compute_dataset_fingerprint(
+        train=train,
+        validation=validation,
+        sampling_seed=sampling_seed,
+        test_quota=test_quota,
+    )
+
+    development_records = (
+        *train.records,
+        *validation.records,
+    )
+
+    development_issuers = frozenset(
+        record.company.strip().casefold() for record in development_records
+    )
+
+    development_ids = frozenset(record.doc_id for record in development_records)
+
+    @lru_cache(maxsize=1)
+    def load_test() -> DatasetSplit:
+        """Acquire held-out documents only when explicitly invoked."""
+
+        test = build_sampled_split(
+            split=DataSplit.TEST,
+            quota=test_quota,
+            seed=sampling_seed,
+            allow_test=True,
+        )
+
+        test_issuers = {record.company.strip().casefold() for record in test.records}
+
+        test_ids = {record.doc_id for record in test.records}
+
+        if development_issuers & test_issuers:
+            raise ValueError("Issuer overlap detected in held-out test data")
+
+        if development_ids & test_ids:
+            raise ValueError("Document ID overlap detected in held-out test data")
+
+        # Prevent duplicate text leakage during final evaluation.
+
+        validate_text_leakage(
+            train,
+            validation,
+            test,
+        )
+
+        return test
+
+    return TrainingData(
+        train=train,
+        validation=validation,
+        load_test=load_test,
+        dataset_fingerprint=fingerprint,
+    )
+
+
+# ============================================================
+# Normalized document text fingerprint
+# ============================================================
+
+
+def compute_text_hash(text: str) -> str:
+    """Generate a normalized document text fingerprint."""
+    import unicodedata
+
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("Document text must not be empty")
+
+    normalized_text = unicodedata.normalize("NFKC", text)
+
+    normalized_text = " ".join(normalized_text.casefold().split())
+
+    return hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
+
+
+# ============================================================
+# Cross-partition duplicate text leakage protection
+# ============================================================
+
+
+def validate_text_leakage(
+    *partitions: DatasetSplit,
+) -> None:
+    """Reject normalized duplicate text across dataset partitions."""
+
+    partition_hashes = {}
+
+    for partition in partitions:
+        if partition.name in partition_hashes:
+            raise ValueError("Duplicate dataset partition")
+
+        text_hashes = {compute_text_hash(record.file_content) for record in partition.records}
+
+        for previous_name, previous_hashes in partition_hashes.items():
+            overlap = text_hashes & previous_hashes
+
+            if overlap:
+                raise ValueError(
+                    "Duplicate text leakage detected between "
+                    f"{previous_name.value} and "
+                    f"{partition.name.value}: "
+                    f"{len(overlap)} overlapping text fingerprints"
+                )
+
+        partition_hashes[partition.name] = text_hashes
