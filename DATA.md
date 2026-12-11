@@ -1,20 +1,55 @@
 # Data card: Agentsfer Business Document Classification
 
-> **Status:** Preliminary. Dataset metadata and bounded train/validation observations are verified; the planned 8,000-row English subset, corpus-wide leakage audit, and subset fingerprint are pending. Remaining quality checks are pending and are not represented as observed results. Ibrahim owns the data acquisition and validation work.
+> **Status:** Development dataset acquisition, deterministic English sampling, dataset fingerprint generation, and development data quality assessments have been completed. The verified development subset contains 7,200 documents across eight business document categories. The planned 800-document held-out test subset remains deferred until final model selection. Title-masked model ablation and final held-out evaluation remain pending. Ibrahim Gebrel is responsible for data acquisition, sampling, quality assessment, leakage controls, and classical machine learning integration.
 
 ## Source and licence
 
 - **Source:** [AyoubChLin/Company-document-dataset-v2](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2), revision `0e9f5198e7e09f858834e544f96ec12436fdbb5e`.
-- **License:** the pinned Hub card declares Apache-2.0 for the code and generated documents. Four source databases carry separate licenses: Northwind MIT, AdventureWorks MIT, Chinook MIT, and Sakila BSD-2. Redistribution review of the source-license obligations remains pending.
-- **Evidence:** [Pinned revision card](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2/tree/0e9f5198e7e09f858834e544f96ec12436fdbb5e) and [dataset-server size metadata](https://datasets-server.huggingface.co/size?dataset=AyoubChLin%2FCompany-document-dataset-v2&revision=0e9f5198e7e09f858834e544f96ec12436fdbb5e). The card describes synthetic, born-digital documents from four open sample databases with issuing companies generated synthetically.
+- **License:** The pinned Hub card declares Apache-2.0 for the code and generated documents. Four source databases carry separate licenses: Northwind MIT, AdventureWorks MIT, Chinook MIT, and Sakila BSD-2. Redistribution review of the source-license obligations remains pending.
+- **Evidence:** [Pinned revision card](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2/tree/0e9f5198e7e09f858834e544f96ec12436fdbb5e) and [dataset-server size metadata](https://datasets-server.huggingface.co/size?dataset=AyoubChLin%2FCompany-document-dataset-v2&revision=0e9f5198e7e09f858834e544f96ec12436fdbb5e).
+- **Dataset provenance:** The dataset contains synthetic, born-digital business documents derived from four open sample databases, with synthetically generated issuing companies.
+- **Reproducibility:** Dataset acquisition uses the pinned repository revision rather than an unversioned or continuously changing dataset reference.
+
+### Development dataset acquisition
+
+The development dataset was acquired using revision-specific Parquet shards and column projection. Only the fields required for document classification, deterministic sampling, and data quality assessment were retained in the local cache.
+
+The embedded PDF files, image data, and unnecessary structured annotations were excluded from the projected cache.
+
+| Acquisition measurement | Observed result |
+|---|---:|
+| Required development shards | 73 |
+| Completed development shards | 73 |
+| Previously cached shards | 1 |
+| Newly acquired shards | 72 |
+| Remaining development shards | 0 |
+| Total cached Parquet files | 73 |
+| Total projected cache size | 76.37 MiB |
+| System network data received | 9,942.39 MiB |
+| System network data sent | 403.82 MiB |
+| Acquisition elapsed time | 120.26 minutes |
+| Held-out test acquisition | Deferred |
+| Development acquisition status | Completed |
+
+Network measurements were collected at the system level during acquisition. They represent observed network activity rather than an exact measurement of Hugging Face dataset-specific transfer volume. The difference between network transfer and retained cache size demonstrates that column projection substantially reduces retained storage but does not necessarily prevent additional remote data transfer.
+
+The revision-specific cache is maintained outside the Git repository. Raw dataset records and cached Parquet files are not intended for inclusion in version control.
 
 ## Kind of data
 
-Each document row contains an embedded PDF, extracted text, generated business fields, and layout/extraction annotations. The project task uses English extracted text to classify eight business document types. The classifier input boundary is only `file_content`; no structured metadata is passed to a model. Dataset records may contain realistic-looking names, addresses, tax identifiers, amounts, and counterparties despite being described as synthetic.
+Each document row contains an embedded PDF, extracted text, generated business fields, and layout/extraction annotations.
+
+The project uses English extracted text to classify eight business document types. The classifier input boundary is restricted to `file_content`. Structured metadata, document identifiers, issuer identifiers, source database names, and generation attributes are excluded from model inputs.
+
+Dataset records may contain realistic-looking names, addresses, tax identifiers, amounts, and counterparties despite being described as synthetic.
+
+The project uses supervised multiclass document classification, with `document_type` representing the target label.
 
 ## Size and columns
 
-The source card reports 353,580 document PDFs overall. Pinned dataset-server metadata reports the following counts for the eight selected category configurations; they are before English filtering and are configuration views, not additional rows to add to the combined `all` configuration.
+The source card reports 353,580 document PDFs overall. Pinned dataset-server metadata reports the following counts for the eight selected category configurations. These counts are before English filtering and represent configuration views, not additional rows to add to the combined `all` configuration.
+
+### Original selected configuration sizes
 
 | Category | Train | Validation | Test |
 |---|---:|---:|---:|
@@ -28,18 +63,84 @@ The source card reports 353,580 document PDFs overall. Pinned dataset-server met
 | work_order | 31,152 | 5,782 | 5,691 |
 | **Selected configuration-view sum** | **255,840** | **46,424** | **46,268** |
 
-Pinned invoice text configuration metadata exposes 32 columns. The following inventory records the project policy. “Known at prediction time” means available to the text-classifier call after extraction, not merely present in the source row. Nullability and exact field consistency across every selected configuration remain pending.
+The original test counts are publisher metadata and do not represent independently acquired or inspected held-out test records.
+
+### Verified English document availability
+
+All 73 required development Parquet shards were acquired and examined for English-language document availability.
+
+| Category | English train | English validation | Quota verification |
+|---|---:|---:|---|
+| credit_note | 22,348 | 4,169 | PASS |
+| invoice | 22,279 | 4,233 | PASS |
+| packing_slip | 22,354 | 4,257 | PASS |
+| purchase_order | 23,560 | 534 | PASS |
+| quote | 22,320 | 4,153 | PASS |
+| receipt | 6,533 | 2,189 | PASS |
+| shipping_order | 22,501 | 4,178 | PASS |
+| work_order | 19,759 | 5,782 | PASS |
+| **Total** | **161,654** | **29,495** | **PASS** |
+
+A total of 191,149 English development documents were identified across the selected categories.
+
+Every selected category satisfied the required training and validation sampling quotas. No reduction or modification of the planned development quotas was necessary.
+
+### Balanced dataset construction
+
+The development subset was constructed using deterministic sampling with seed 42 while preserving the official issuer-held-out partition assignments.
+
+| Category | Sampled train | Sampled validation | Planned test |
+|---|---:|---:|---:|
+| credit_note | 750 | 150 | 100 |
+| invoice | 750 | 150 | 100 |
+| packing_slip | 750 | 150 | 100 |
+| purchase_order | 750 | 150 | 100 |
+| quote | 750 | 150 | 100 |
+| receipt | 750 | 150 | 100 |
+| shipping_order | 750 | 150 | 100 |
+| work_order | 750 | 150 | 100 |
+| **Total** | **6,000** | **1,200** | **800** |
+
+The verified development subset contains 7,200 documents. Each category represents 12.5% of its respective development partition.
+
+The planned complete experimental dataset contains 8,000 documents, subject to successful held-out test acquisition and quota verification after final model selection.
+
+The test loader was not invoked during development dataset construction or quality assessment.
+
+### Sampling policy
+
+The dataset sampling policy is defined as follows:
+
+- Dataset revision: `0e9f5198e7e09f858834e544f96ec12436fdbb5e`.
+- Language filter: English (`locale = en`).
+- Number of selected categories: eight.
+- Sampling seed: 42.
+- Training quota: 750 documents per category.
+- Validation quota: 150 documents per category.
+- Planned test quota: 100 documents per category.
+- Sampling method: deterministic SHA-256 ranking using the sampling seed and document identifier.
+- Partition policy: preserve official train, validation, and test assignments.
+- Feature policy: use only `file_content` as model input.
+- Held-out policy: defer test acquisition and evaluation until final model selection.
+
+Sampling is performed across eligible records rather than selecting only the first available rows.
+
+### Column inventory
+
+The source text configuration exposes 32 columns. Schema inspection of the first train and validation shard for each selected category confirmed the expected 32-column inventory and the required projected string fields. Projected fields were also checked during development shard acquisition.
+
+“Known at prediction time” means available to the text-classifier call after extraction, not merely present in the source row.
 
 | Column | Meaning | Known at prediction time? | Used? | Reason if not used |
 |---|---|---|---|---|
-| `pdf` | Embedded source PDF | No | No | OCR/PDF handling is outside this classifier boundary. |
+| `pdf` | Embedded source PDF | No | No | OCR/PDF handling is outside the classifier boundary. |
 | `file_name` | Dataset path-like filename | No | No | Excluded to avoid filename/template shortcuts. |
-| `doc_id` | Document identifier | No | No | Audit/leakage guard only; never a feature. |
-| `split` | Official train/validation/test assignment | No | No | Split control only; never a feature. |
+| `doc_id` | Document identifier | No | No | Sampling and leakage audit only; never a feature. |
+| `split` | Official train/validation/test assignment | No | No | Partition control only; never a feature. |
 | `document_type` | Generator's exact gold category label | No | Target only | Label, not model input. |
 | `source` | Source database name | No | No | Potential source-record leakage. |
 | `variant` | Generated document variant | No | No | Potential template/label leakage. |
-| `company` | Synthetic issuer identifier | No | No | Issuer holdout/audit only. |
+| `company` | Synthetic issuer identifier | No | No | Issuer holdout and audit only. |
 | `company_name` | Issuer display name | No | No | Metadata excluded; possible shortcut. |
 | `company_sector` | Issuer business sector | No | No | Metadata excluded; possible shortcut. |
 | `company_country` | Issuer country | No | No | Metadata excluded; possible shortcut. |
@@ -65,26 +166,313 @@ Pinned invoice text configuration metadata exposes 32 columns. The following inv
 | `boxes` | Gold-field PDF coordinates | No | No | Annotation metadata excluded. |
 | `words` | Words and page bounding boxes | No | No | Extraction/layout annotations excluded. |
 
-The separate `scans` configuration is a page-image view and has a different 11-column schema; it is out of scope. The project has not yet independently verified the entire field inventory across all selected document-type configs.
+### Projected acquisition columns
+
+The local projected cache retains the following ten columns:
+
+- `doc_id`
+- `split`
+- `document_type`
+- `locale`
+- `company`
+- `source`
+- `variant`
+- `layout`
+- `theme`
+- `file_content`
+
+These columns support deterministic sampling, language filtering, label verification, issuer separation, source and template assessment, and document classification.
+
+Only `file_content` is permitted as a model feature. The target label and audit metadata are not included in the feature representation.
+
+The separate `scans` configuration is a page-image view with a different 11-column schema and remains outside the project scope.
+
+The full nullability characteristics of excluded columns and the held-out test schema have not been independently audited.
 
 ## Label
 
-`document_type` is the target. The dataset card describes the labels as exact gold labels produced by the document generator and reports self-checks that generated gold values occur in PDF text. The category configuration and row-level `document_type` are both provenance evidence; their agreement in the selected rows remains pending validation. The project selects credit note, invoice, packing slip, purchase order, quote, receipt, shipping order, and work order. The earlier nine-label viewer discrepancy versus thirteen documented type configurations remains unresolved pending selected Parquet label checks.
+The supervised classification target is `document_type`.
+
+The dataset card describes the labels as exact gold labels produced by the document generator and reports self-checks that generated gold values occur in PDF text.
+
+The eight selected classification labels are:
+
+1. `credit_note`
+2. `invoice`
+3. `packing_slip`
+4. `purchase_order`
+5. `quote`
+6. `receipt`
+7. `shipping_order`
+8. `work_order`
+
+Category configuration and row-level label agreement are enforced during development data loading.
+
+The selected development subset contained zero invalid document labels, and all eight categories satisfied their required sampling quotas.
+
+The earlier nine-label viewer discrepancy versus thirteen documented type configurations does not prevent use of the eight explicitly selected and verified development categories. The broader viewer discrepancy has not been independently resolved.
 
 ## Quality
 
-**Verified sample observations:** an earlier bounded sample of 800 selected-category rows each from train and validation had non-empty text, no duplicate IDs or exact duplicate text within each sample, and no sampled issuer overlap. It contained 502 English/298 French train rows and 771 English/29 French validation rows. Two English training examples were summarized without field values: invoice text included “bill to,” “qty,” “subtotal,” “payment terms”; purchase-order text included “delivery,” “qty,” and “payment terms.” These samples do not establish corpus-wide quality or English quota sufficiency.
+### Earlier bounded observations
 
-**Pending checks:** per-class English availability; missing/empty values; category/config-label agreement; cross-split IDs; exact and near duplicates; issuer separation; source-record and template overlap; title shortcut ablation; reproducible subset fingerprint. The intended seed-42 quotas are 750/category train (6,000), 150/category validation (1,200), and 100/category test (800). No subset has been created.
+An earlier bounded sample of 800 selected-category rows each from train and validation had non-empty text, no duplicate IDs or exact duplicate text within each sample, and no sampled issuer overlap.
+
+It contained 502 English and 298 French training rows, and 771 English and 29 French validation rows.
+
+These preliminary observations have been supplemented by complete development acquisition, balanced subset construction, and the following quantitative assessments.
+
+### Development data quality and leakage verification
+
+The balanced development subset was evaluated for missing required fields, language consistency, label validity, official partition consistency, duplicate identifiers, exact duplicate text, and cross-partition overlap.
+
+| Verification | Observed count | Status |
+|---|---:|---|
+| Missing required fields | 0 | PASS |
+| Non-English documents | 0 | PASS |
+| Invalid document labels | 0 | PASS |
+| Incorrect training split | 0 | PASS |
+| Incorrect validation split | 0 | PASS |
+| Duplicate training IDs | 0 | PASS |
+| Duplicate validation IDs | 0 | PASS |
+| Duplicate training text | 0 | PASS |
+| Duplicate validation text | 0 | PASS |
+| Cross-partition ID overlap | 0 | PASS |
+| Cross-partition issuer overlap | 0 | PASS |
+| Cross-partition exact text overlap | 0 | PASS |
+
+All twelve development quality checks passed.
+
+The results apply to the sampled 7,200-document development subset and do not establish the absence of every possible leakage mechanism across the entire source corpus.
+
+### Issuer and source separation
+
+| Measurement | Observed result |
+|---|---:|
+| Training documents | 6,000 |
+| Validation documents | 1,200 |
+| Unique training issuers | 27 |
+| Unique validation issuers | 5 |
+| Shared issuers | 0 |
+| Unique training sources | 4 |
+| Unique validation sources | 3 |
+| Shared sources | 3 |
+
+The absence of shared issuers confirms that the sampled development partitions preserve issuer separation.
+
+However, three source database categories occur in both partitions. Consequently, issuer separation does not establish source-record independence or eliminate all potential source-related shortcuts.
+
+Source metadata is excluded from model features.
+
+### Near-duplicate assessment
+
+A development-only near-duplicate assessment was conducted to investigate text similarity between training and validation documents.
+
+The assessment used:
+
+- Character-level TF-IDF with 3–5 character n-grams.
+- Numeric normalization.
+- Cosine similarity.
+- TF-IDF fitting on training documents only.
+- Validation-to-training nearest-neighbor comparison.
+
+The assessment included all 6,000 sampled training documents and 1,200 sampled validation documents.
+
+| Similarity statistic | Observed value |
+|---|---:|
+| Mean nearest similarity | 0.7484 |
+| Median nearest similarity | 0.7437 |
+| 95th percentile | 0.8670 |
+| Maximum nearest similarity | 0.9652 |
+
+| Similarity threshold | Validation documents | Percentage |
+|---|---:|---:|
+| At least 0.80 | 288 | 24.00% |
+| At least 0.90 | 29 | 2.42% |
+| At least 0.95 | 1 | 0.08% |
+| At least 0.99 | 0 | 0.00% |
+
+Additional nearest-neighbor observations:
+
+| Measurement | Observed count |
+|---|---:|
+| Nearest matches sharing source | 851 |
+| Nearest matches sharing label | 1,086 |
+
+Although no cross-partition exact text duplicates were detected, the near-duplicate assessment identified substantial textual similarity for some validation documents.
+
+In particular, 29 validation documents reached a cosine similarity of at least 0.90, and one reached at least 0.95.
+
+These observations indicate potential residual similarity arising from repeated business terminology, synthetic generation patterns, and shared source characteristics. High similarity alone does not prove that two documents represent the same underlying business record.
+
+The assessment is diagnostic and does not establish complete source-record independence. These results must be considered when interpreting validation performance and generalization claims.
+
+No raw document text was displayed, and the held-out test loader was not invoked.
+
+### Source and template assessment
+
+The sampled development metadata was examined for overlap in source, layout, theme, and variant attributes.
+
+| Attribute | Unique train | Unique validation | Shared values | Validation overlap |
+|---|---:|---:|---:|---:|
+| Source | 4 | 3 | 3 | 100.00% |
+| Layout | 4 | 2 | 2 | 100.00% |
+| Theme | 5 | 4 | 4 | 100.00% |
+| Variant | 16 | 9 | 9 | 100.00% |
+
+Every observed validation attribute value in these individual fields was also represented in training.
+
+A combined template signature assessment produced the following results:
+
+| Measurement | Observed result |
+|---|---:|
+| Unique training signatures | 108 |
+| Unique validation signatures | 17 |
+| Shared combined signatures | 0 |
+| Validation documents with shared signatures | 0 |
+| Validation document overlap | 0.00% |
+
+The absence of shared combined signatures is encouraging under the implemented signature definition. However, individual source and template-related attributes overlap across partitions.
+
+Therefore, the combined signature result should not be interpreted as proof that all template families, rendering patterns, or underlying source records are independent.
+
+All source and template attributes are excluded from model inputs. No raw document text was displayed during the assessment.
+
+### Document title shortcut assessment
+
+A development-only title shortcut assessment was conducted to determine whether document category phrases occur directly within the extracted document text.
+
+The assessment used case-insensitive category phrase matching within the first 300 characters and across the complete document text.
+
+| Measurement | Training | Validation |
+|---|---:|---:|
+| Total documents | 6,000 | 1,200 |
+| Title matches in first 300 characters | 2,426 | 1,050 |
+| Header title match percentage | 40.43% | 87.50% |
+| Title matches anywhere in document | 5,250 | 1,050 |
+| Full-text title match percentage | 87.50% | 87.50% |
+
+The validation category-level results were:
+
+| Category | Documents | Header match | Full-text match |
+|---|---:|---:|---:|
+| credit_note | 150 | 100.00% | 100.00% |
+| invoice | 150 | 100.00% | 100.00% |
+| packing_slip | 150 | 100.00% | 100.00% |
+| purchase_order | 150 | 100.00% | 100.00% |
+| quote | 150 | 0.00% | 0.00% |
+| receipt | 150 | 100.00% | 100.00% |
+| shipping_order | 150 | 100.00% | 100.00% |
+| work_order | 150 | 100.00% | 100.00% |
+
+The assessment identified a significant potential classification shortcut because seven of the eight validation categories contained their corresponding category phrase within the first 300 characters of every sampled document.
+
+The quote category produced no exact category phrase matches under the implemented matching method. This does not establish that alternative quotation terminology or other category-specific indicators are absent.
+
+Document titles are legitimate textual information available at prediction time. Nevertheless, frequent explicit category names may cause classifiers to rely heavily on title recognition rather than broader document semantics.
+
+A title-masked validation ablation is therefore planned to quantify model sensitivity to explicit category phrases. The ablation should compare the original-text and title-masked validation performance without accessing the held-out test partition.
+
+No dataset records were modified during this diagnostic assessment.
+
+### Leakage prevention and feature controls
+
+The project applies the following development controls:
+
+- Preservation of official issuer-held-out partitions.
+- Deterministic English-language sampling.
+- Explicit per-category quota verification.
+- Required-field and label validation.
+- Duplicate document identifier detection.
+- Exact duplicate text detection.
+- Cross-partition issuer, identifier, and text overlap detection.
+- Development-only near-duplicate assessment.
+- Source and template overlap assessment.
+- Document title shortcut assessment.
+- Restriction of model inputs to `file_content`.
+- Training-only fitting of learned preprocessing transformations.
+- Deferred held-out test acquisition and evaluation.
+- Exclusion of raw document text and identifiers from public reports.
+
+The classical model implementations must maintain these feature and preprocessing boundaries.
+
+### Remaining quality and evaluation work
+
+The following items remain pending:
+
+- Title-masked model validation ablation.
+- Further investigation of highly similar development documents where practical.
+- Verification of underlying source-record independence where reliable identifiers are available.
+- Held-out test acquisition after final model selection.
+- Held-out test English quota verification.
+- Held-out test schema, quality, and cross-partition leakage checks.
+- Final test manifest and fingerprint evidence.
+- Final model performance evaluation and error analysis.
+- Review of source-license redistribution obligations.
+
+No held-out test performance is claimed in this data card.
 
 ## Bias and privacy
 
-The data is synthetic and derived from four sample databases. It does not represent operational business data, all jurisdictions, company vocabularies, languages, document layouts, or OCR quality. Dataset documentation says issuer splits are grouped, while sources, products, counterparties, layouts, and themes can recur across splits. Synthetic fields can still resemble personal or confidential information. Employment and payslip categories are excluded. Project reports contain no source-row values, submitted text is not persisted or logged, and confidential uploads are prohibited.
+The dataset is synthetic and derived from four sample databases. It does not represent the complete diversity of operational business documents, jurisdictions, company vocabularies, languages, document layouts, or OCR quality.
+
+The project focuses exclusively on English-language documents from eight selected categories. Therefore, the trained models should not be assumed to generalize to multilingual documents, scanned documents, handwritten documents, or unsupported business document categories.
+
+The balanced experimental dataset assigns equal representation to each selected category. This supports controlled multiclass model comparison but does not necessarily reflect real-world document category frequencies.
+
+Although the sampled development partitions contain no shared issuers, source database categories and individual template-related attributes recur across partitions. The near-duplicate assessment also identified residual textual similarity.
+
+Explicit category phrases occur in 87.50% of the sampled training and validation documents. Consequently, strong validation performance may partly reflect recognition of synthetic document titles and recurring generation patterns.
+
+Synthetic fields can still resemble personal or confidential information. Employment and payslip categories are excluded.
+
+The project confidentiality policy requires that reports contain no raw source-row values, submitted document text is not persisted or logged, and confidential uploads are prohibited.
+
+The dataset is used as a controlled public stand-in for business document classification research and should not be interpreted as evidence of production readiness.
 
 ## Fingerprint
 
-**Pending.** No fingerprint exists because the reproducible English subset has not been built. The planned fingerprint is a SHA-256 over a canonical manifest containing the pinned revision, categories, official split, filter, per-class sampled IDs, seed, and preprocessing version. Raw IDs remain private and are excluded from public reports.
+A reproducible development dataset fingerprint was generated after deterministic sampling of the training and validation partitions.
+
+**Development dataset fingerprint (SHA-256):**
+
+`834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84`
+
+The fingerprint represents the verified development dataset and its associated sampling policy.
+
+The fingerprint construction incorporates:
+
+- Dataset repository identifier.
+- Pinned dataset revision.
+- English-language selection.
+- Selected document categories.
+- Official partition assignments.
+- Sampling seed and deterministic sampling method.
+- Selected development document identifiers.
+- Development record provenance.
+- Document text SHA-256 hashes.
+- Training and validation record counts.
+- Permitted model text column.
+- Deferred held-out test sampling policy.
+
+The same development fingerprint was observed during balanced dataset construction, quality verification, near-duplicate assessment, source and template assessment, and title shortcut assessment.
+
+The fingerprint does not require access to held-out test records and remains independent of final test acquisition.
+
+Raw document identifiers and underlying document text are not included in public reports.
+
+A separate final test manifest and associated fingerprint evidence will be generated after final model selection and successful held-out test acquisition.
 
 ## Confidentiality statement
 
-Confidential or personal production documents are not authorized. The publisher describes the training corpus as synthetic, which does not establish that every generated value is privacy-safe. Reports and model cards are limited to aggregates and redacted error analysis. The application policy excludes persistence or logging of input text.
+Confidential or personal production documents are not authorized for this project.
+
+The publisher describes the training corpus as synthetic, which does not establish that every generated value is privacy-safe.
+
+Reports, model cards, experiment summaries, and error analyses must be limited to aggregate statistics and appropriately redacted findings.
+
+Raw dataset records, embedded PDFs, private identifiers, and cached Parquet files must not be committed to the project repository.
+
+The application policy excludes persistence or logging of submitted document text.
+
+The project is intended for academic experimentation using public synthetic business documents. Production deployment involving confidential business information would require additional privacy, security, licensing, robustness, and operational validation.
