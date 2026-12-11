@@ -42,6 +42,13 @@ pytest
 ruff check .
 ```
 
+For validation-only development, run the local quality checks above. The test
+suite uses synthetic records and injected adapters, so it does not download
+datasets, train project models, read held-out test data, or call paid services.
+The training command (`python -m agentsfer.train`) is not a validation-only
+command: it loads the configured training data and adapters and runs final
+evaluation on the reserved test split. Do not use it during development or CI.
+
 Runtime Python packages are pinned in `requirements.txt`; development tools are pinned in `requirements-dev.txt`. `environment.yml` pins Python and pip from conda-forge. PyTorch is pinned to the official CPU wheel index so the environment does not install CUDA dependencies.
 
 The pinned Python 3.12 wheel metadata was checked for Linux x86_64 and aarch64 (glibc 2.28+), Windows x86_64, and macOS arm64 12+. On Linux and Windows the requirement selects `torch==2.9.1+cpu`; macOS arm64 selects the standard PyPI `torch==2.9.1` wheel and must use CPU inference. PyPI/PyTorch wheel listings support those combinations, but cross-platform installations were not run; only the project's Python 3.12.15 Linux x86_64 Conda environment has been validated. macOS Intel, Windows ARM64, older Linux glibc, and other Python versions are unsupported/unverified.
