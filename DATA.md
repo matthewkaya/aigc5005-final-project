@@ -1,6 +1,6 @@
 # Data card: Agentsfer Business Document Classification
 
-> **Status:** Development dataset acquisition, deterministic English sampling, dataset fingerprint generation, and development data quality assessments have been completed. The verified development subset contains 7,200 documents across eight business document categories. The planned 800-document held-out test subset remains deferred until final model selection. Title-masked validation ablation and development confidence analysis have been completed. Final held-out evaluation remains pending. Ibrahim Gebrel is responsible for data acquisition, sampling, quality assessment, leakage controls, and classical machine learning integration.
+> **Status:** Earlier project documentation reports completed development sampling, a 7,200-document development subset, data quality assessments, title-masked validation ablation, and confidence analysis. The source manifests, diagnostic outputs, and original experiment records are not present in this checkout; those historical claims were not independently reproduced during Phase 23. The planned 800-document held-out test subset remains deferred until final model selection. Ibrahim Gebrel is responsible for data acquisition, sampling, quality assessment, leakage controls, and classical machine learning integration. See the [Phase 23 evidence inventory](reports/classical-evidence/README.md) for evidence status and handoff requirements.
 
 ## Source and licence
 
@@ -487,7 +487,7 @@ A reproducible development dataset fingerprint was generated after deterministic
 
 `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84`
 
-The fingerprint represents the verified development dataset and its associated sampling policy.
+Earlier project documentation reports this fingerprint for the development dataset and its associated sampling policy. The original sampled-record manifest is not available in this checkout, so Phase 23 did not recompute the fingerprint.
 
 The fingerprint construction incorporates:
 
