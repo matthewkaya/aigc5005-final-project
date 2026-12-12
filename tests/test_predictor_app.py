@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -154,7 +155,9 @@ def test_tampered_artifact_is_refused_before_it_is_loaded(tmp_path: Path) -> Non
         )
 
 
-def test_classical_version_reports_that_its_adapter_is_unavailable(tmp_path: Path) -> None:
+def test_classical_version_reports_that_its_adapter_is_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     config = load_config(env={})
     artifact = tmp_path / "pipeline.joblib"
     artifact.write_bytes(b"not-a-real-model")
@@ -169,6 +172,7 @@ def test_classical_version_reports_that_its_adapter_is_unavailable(tmp_path: Pat
         metrics={"macro_f1": 0.5},
         library_versions={"scikit-learn": "1.10.0"},
     )
+    monkeypatch.setitem(sys.modules, "agentsfer.classical", None)
 
     with pytest.raises(PredictorError, match="classical model adapter is not available"):
         Predictor.from_environment(
