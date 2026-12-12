@@ -1,0 +1,100 @@
+{
+  "cross_partition_checks": {
+    "duplicate_document_ids": 0,
+    "issuer_overlap": 0,
+    "normalized_exact_text_overlap": 0
+  },
+  "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+  "dataset_repository": "AyoubChLin/Company-document-dataset-v2",
+  "dataset_revision": "0e9f5198e7e09f858834e544f96ec12436fdbb5e",
+  "fingerprint_matches_previous_report": true,
+  "heldout_partition_accessed": false,
+  "language": "en",
+  "local_cache": {
+    "absolute_path_recorded": false,
+    "outside_repository": true,
+    "train_validation_cache_bytes": 80076890,
+    "train_validation_shard_count": 73
+  },
+  "pinned_source_card": {
+    "file": "README.md",
+    "license_declaration": "Code and generated documents: Apache-2.0; Northwind, AdventureWorks, and Chinook source data: MIT; Sakila source data: BSD-2",
+    "publisher_document_type_count": 13,
+    "publisher_document_types": [
+      "account_statement",
+      "credit_note",
+      "employment_certificate",
+      "goods_received_note",
+      "inventory_report",
+      "invoice",
+      "packing_slip",
+      "payslip",
+      "purchase_order",
+      "quote",
+      "receipt",
+      "shipping_order",
+      "work_order"
+    ],
+    "sha256": "45d1dcb156e41466c4424283dfc2f6ff11d73d2a4c01cb3a5d52b0500152d6da"
+  },
+  "previously_reported_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+  "project_categories": [
+    "credit_note",
+    "invoice",
+    "packing_slip",
+    "purchase_order",
+    "quote",
+    "receipt",
+    "shipping_order",
+    "work_order"
+  ],
+  "sampling_determinism": {
+    "fingerprints_match_on_repeat": true,
+    "selected_training_ids_match_on_repeat": true,
+    "selected_validation_ids_match_on_repeat": true
+  },
+  "sampling_seed": 42,
+  "schema_version": 1,
+  "training": {
+    "category_counts": {
+      "credit_note": 750,
+      "invoice": 750,
+      "packing_slip": 750,
+      "purchase_order": 750,
+      "quote": 750,
+      "receipt": 750,
+      "shipping_order": 750,
+      "work_order": 750
+    },
+    "category_quotas_match": true,
+    "count": 6000,
+    "duplicate_document_ids": 0,
+    "duplicate_normalized_texts_within_split": 0,
+    "missing_or_empty_text": 0,
+    "non_english_records": 0,
+    "split": "train",
+    "wrong_official_split_rows": 0
+  },
+  "validation": {
+    "category_counts": {
+      "credit_note": 150,
+      "invoice": 150,
+      "packing_slip": 150,
+      "purchase_order": 150,
+      "quote": 150,
+      "receipt": 150,
+      "shipping_order": 150,
+      "work_order": 150
+    },
+    "category_quotas_match": true,
+    "count": 1200,
+    "duplicate_document_ids": 0,
+    "duplicate_normalized_texts_within_split": 0,
+    "missing_or_empty_text": 0,
+    "non_english_records": 0,
+    "split": "validation",
+    "wrong_official_split_rows": 0
+  },
+  "verification_method": "agentsfer.data.load_training_data; two independent loads from pinned train/validation shards",
+  "verified_at_utc": "2026-12-12T19:37:38Z"
+}
