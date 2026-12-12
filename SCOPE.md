@@ -2,7 +2,7 @@
 
 ## Team
 
-Muharrem Kaya (`matthewkaya`) owns contracts, configuration, tracking, registry, cards, orchestration, and integration. Ibrahim Gebrel — GitHub username: TBD — owns data acquisition, sampling, leakage checks, features, baseline, and classical models. Stebin George — GitHub username: TBD — owns the pretrained adapter, prediction interface, Gradio app, and deployment.
+Muharrem Kaya (`matthewkaya`) owns contracts, configuration, tracking, registry, cards, orchestration, and integration. Ibrahim Gebrel (`igebrel`) owns data acquisition, sampling, leakage checks, features, baseline, and classical models. Stebin George (`stebin-george`) owns the pretrained adapter, prediction interface, Gradio app, and deployment.
 
 ## Problem and user
 
