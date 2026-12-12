@@ -445,6 +445,7 @@ VALIDATION_QUOTA = 150
 TEST_QUOTA = 100
 
 DEFAULT_SAMPLING_SEED = 42
+SAMPLING_POLICY_VERSION = "sha256_seed_doc_id_v1"
 
 
 def build_sampled_split(
@@ -549,7 +550,7 @@ def compute_dataset_fingerprint(
         "language": "en",
         "categories": sorted(DOCUMENT_LABELS),
         "sampling_seed": sampling_seed,
-        "sampling_method": "sha256_seed_doc_id_v1",
+        "sampling_method": SAMPLING_POLICY_VERSION,
         "preserve_official_issuer_splits": True,
         "model_text_column": "file_content",
         "train_count": len(train.records),

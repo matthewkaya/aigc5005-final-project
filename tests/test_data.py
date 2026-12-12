@@ -885,6 +885,45 @@ def test_validate_text_leakage_accepts_distinct_documents():
     assert validate_text_leakage(train, validation) is None
 
 
+@pytest.mark.parametrize("heldout_issuer", ["development-issuer", "separate-issuer"])
+def test_exact_text_overlap_ignores_document_id_and_issuer(heldout_issuer: str) -> None:
+    """Hash-based leakage checks catch shared text across different IDs and issuers."""
+    from agentsfer.contracts import DatasetSplit, DocumentRecord
+    from agentsfer.data import validate_text_leakage
+
+    text = "Synthetic exact overlap with private identifiers removed from assertion output"
+    development = DatasetSplit(
+        DataSplit.TRAIN,
+        (
+            DocumentRecord(
+                doc_id="development-document",
+                split=DataSplit.TRAIN,
+                document_type="invoice",
+                locale="en",
+                company="development-issuer",
+                source="synthetic_fixture",
+                file_content=text,
+            ),
+        ),
+    )
+    heldout = DatasetSplit(
+        DataSplit.TEST,
+        (
+            DocumentRecord(
+                doc_id="different-heldout-document",
+                split=DataSplit.TEST,
+                document_type="invoice",
+                locale="en",
+                company=heldout_issuer,
+                source="synthetic_fixture",
+                file_content=text,
+            ),
+        ),
+    )
+    with pytest.raises(ValueError, match="Duplicate text leakage detected"):
+        validate_text_leakage(development, heldout)
+
+
 @pytest.mark.parametrize(
     "duplicate_split",
     [

@@ -10,6 +10,7 @@ import math
 import os
 import re
 import sys
+import tempfile
 import threading
 import uuid
 from dataclasses import asdict, dataclass
@@ -189,19 +190,20 @@ def _installed_library_versions() -> dict[str, str]:
 
 def _atomic_json(path: Path, record: dict[str, Any], *, exclusive: bool = False) -> None:
     encoded = json.dumps(record, sort_keys=True, indent=2, allow_nan=False) + "\n"
-    if exclusive:
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-        try:
-            descriptor = os.open(path, flags, 0o644)
-        except FileExistsError as exc:
-            raise TrackingError(f"Experiment run already exists: {path.stem}") from exc
+    descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    temporary = Path(temporary_name)
+    try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
             stream.write(encoded)
-        return
-    temporary = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
-    try:
-        temporary.write_text(encoded, encoding="utf-8")
-        temporary.replace(path)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if exclusive:
+            try:
+                os.link(temporary, path)
+            except FileExistsError as exc:
+                raise TrackingError(f"Experiment run already exists: {path.stem}") from exc
+        else:
+            temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -237,6 +239,7 @@ class ExperimentTracker:
         hyperparameters: dict[str, Any],
         random_seed: int,
         dataset_fingerprint: str,
+        campaign_id: str | None = None,
         library_versions: dict[str, str] | None = None,
     ) -> RunHandle:
         """Persist a running record before training begins; no input text is accepted."""
@@ -255,6 +258,17 @@ class ExperimentTracker:
             raise TrackingError("random_seed must be a non-negative integer")
         if not isinstance(dataset_fingerprint, str) or not dataset_fingerprint.strip():
             raise TrackingError("dataset_fingerprint must be provided")
+        if campaign_id is not None and (
+            not isinstance(campaign_id, str)
+            or not campaign_id
+            or any(
+                character not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+                for character in campaign_id
+            )
+        ):
+            raise TrackingError(
+                "campaign_id must contain only letters, digits, hyphens, or underscores"
+            )
         if not isinstance(hyperparameters, dict):
             raise TrackingError("hyperparameters must be a metadata mapping")
         safe_hyperparameters = _json_value(hyperparameters, "hyperparameters")
@@ -283,6 +297,7 @@ class ExperimentTracker:
             "started_at_utc": _utc_now(),
             "ended_at_utc": None,
             "model_name": model_name,
+            "campaign_id": campaign_id,
             "hyperparameters": safe_hyperparameters,
             "random_seed": random_seed,
             "dataset_revision": self.config.dataset.revision,
@@ -374,6 +389,23 @@ class ExperimentTracker:
 
         return self._read(RunHandle(run_id=run_id))
 
+    def list_campaign_runs(self, campaign_id: str) -> tuple[dict[str, Any], ...]:
+        """Return the persisted records associated with one validation campaign."""
+
+        if not isinstance(campaign_id, str) or not campaign_id:
+            raise TrackingError("campaign_id must be a non-empty string")
+        records = []
+        for path in sorted(self.records_dir.glob("*.json")):
+            try:
+                record = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise TrackingError(f"Cannot read experiment run {path.stem}") from exc
+            if isinstance(record, dict) and record.get("campaign_id") == campaign_id:
+                if record.get("run_id") != path.stem:
+                    raise TrackingError(f"Experiment run identity does not match {path.name}")
+                records.append(record)
+        return tuple(records)
+
     def _record_path(self, handle: RunHandle) -> Path:
         try:
             parsed = uuid.UUID(handle.run_id)
@@ -405,6 +437,7 @@ class ExperimentTracker:
             "started_at_utc",
             "ended_at_utc",
             "model_name",
+            "campaign_id",
             "random_seed",
             "dataset_revision",
             "dataset_fingerprint",
