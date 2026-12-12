@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+import sys
 from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
@@ -527,7 +528,121 @@ def test_repeated_seeds_reproduce_standard_random_generators() -> None:
     assert first == second
 
 
-def test_missing_teammate_adapter_has_owner_specific_error(components) -> None:
+def test_default_adapter_discovery_finds_configured_candidates_without_loading_weights(
+    components, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agentsfer.models.pretrained import HuggingFaceDocumentClassifier
+
     config, _, _, _, _ = components
+    monkeypatch.setattr(
+        HuggingFaceDocumentClassifier,
+        "__init__",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("weights initialized")),
+    )
+
+    adapters = load_default_adapters(config)
+
+    assert set(adapters) == {
+        "majority_class",
+        "tfidf_logistic_regression",
+        "tfidf_linear_svm",
+        "lightweight_huggingface",
+    }
+    for model_id, adapter in adapters.items():
+        assert adapter.model_id == model_id
+        assert adapter.artifact_type in {"classical", "huggingface"}
+        assert callable(adapter.create_model)
+        assert callable(adapter.hyperparameters)
+        assert callable(adapter.model_settings)
+        assert callable(adapter.save_artifacts)
+        assert callable(adapter.deserialize_model)
+        assert callable(adapter.resolve_external_artifact)
+
+
+def test_classical_adapter_runs_through_registry_predictor_and_app(tmp_path: Path) -> None:
+    from agentsfer.classical import build_adapter
+    from agentsfer.predictor import Predictor
+    from app import classify
+
+    config = load_config(env={})
+    model_id = "tfidf_logistic_regression"
+    adapter = build_adapter(model_id, config)
+    training = tuple(
+        TrainingExample(f"{label} distinctword{index} transaction record", label)
+        for index, label in enumerate(config.dataset.categories)
+    )
+    validation = tuple(
+        TrainingExample(f"{label} validationword{index} transaction", label)
+        for index, label in enumerate(config.dataset.categories)
+    )
+    model = adapter.create_model(seed=271)
+    model.fit(training, validation, seed=271)
+
+    fingerprint = "sha256:synthetic-classical-fixture"
+    tracker = ExperimentTracker(
+        config,
+        records_dir=tmp_path / "runs",
+        results_path=tmp_path / "reports" / "results.csv",
+    )
+    run = tracker.start_run(
+        model_name=model_id,
+        hyperparameters=dict(adapter.hyperparameters(seed=271)),
+        random_seed=271,
+        dataset_fingerprint=fingerprint,
+        library_versions={"scikit-learn": "test-fixture"},
+    )
+    artifact_mapping = adapter.save_artifacts(model, tmp_path / "model-artifacts")
+    registry = VersionedModelRegistry(config, root=tmp_path / "registry")
+    version = registry.register(
+        artifacts=artifact_mapping,
+        artifact_type=adapter.artifact_type,
+        model_name=adapter.model_id,
+        experiment_id=run.run_id,
+        model_settings=adapter.model_settings(seed=271),
+        dataset_fingerprint=fingerprint,
+        metrics={"macro_f1": 1.0},
+        library_versions={"scikit-learn": "test-fixture"},
+    )
+    tracker.complete_run(
+        run,
+        training_metrics={"macro_f1": 1.0},
+        validation_metrics={"macro_f1": 1.0},
+        training_duration_seconds=0.01,
+        library_versions={"scikit-learn": "test-fixture"},
+        registered_model_version=version,
+    )
+
+    metadata = registry.metadata(version)
+    manifest = json.loads((registry.root / version / "manifest.json").read_text())
+    registered_artifact = registry.root / version / "artifacts" / "model.joblib"
+    expected_digest = hashlib.sha256(registered_artifact.read_bytes()).hexdigest()
+    assert metadata["experiment_id"] == run.run_id
+    assert metadata["dataset_fingerprint"] == fingerprint
+    assert metadata["model_settings"]["model_id"] == model_id
+    assert manifest["files"]["model.joblib"]["sha256"] == expected_digest
+    tracked = tracker.get_run_record(run.run_id)
+    assert tracked["registered_model_version"] == version
+    assert tracked["status"] == "succeeded"
+
+    predictor = Predictor.from_environment(
+        {
+            "AGENTSFER_MODEL_VERSION": version,
+            "AGENTSFER_REGISTRY_DIRECTORY": str(registry.root),
+            "AGENTSFER_CONFIG": str(Path(__file__).parents[1] / "configs" / "base.yaml"),
+        }
+    )
+    prediction = predictor.predict("invoice distinctword1 transaction record")
+    rendered = classify("invoice distinctword1 transaction record", predictor)
+
+    assert prediction.label == "invoice"
+    assert rendered.startswith("Suggested label: invoice\nClass probabilities:\n")
+    assert "A person should review this suggestion." in rendered
+
+
+def test_missing_teammate_adapter_has_owner_specific_error(
+    components, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config, _, _, _, _ = components
+    monkeypatch.setitem(sys.modules, "agentsfer.classical", None)
     with pytest.raises(TrainingIntegrationError, match="Ibrahim Gebrel"):
         load_default_adapters(config)
