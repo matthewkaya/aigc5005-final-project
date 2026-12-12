@@ -48,7 +48,7 @@ The preferred target is a public Hugging Face Space with CPU inference, subject 
 - **Leakage and source similarity:** development checks cover issuer separation, IDs, normalized exact-text overlap, near-duplicate similarity, source/template attributes, and label-bearing metadata. The title-masked ablation retained perfect TF-IDF validation classification, but recurring synthetic patterns, shared source attributes, and other lexical shortcuts remain possible.
 - **Synthetic-data and privacy-shaped values:** reports exclude raw source rows, confidential uploads are prohibited, and synthetic performance is feasibility evidence only, not real-business generalization.
 - **Model quality or latency miss:** the baseline is below the validation threshold; the TF-IDF results are perfect on this development validation subset; pretrained, unified selection, held-out test, and CPU latency results remain pending. Report misses honestly and do not tune against the test set.
-- **Label-view discrepancy:** pinned dataset metadata exposes thirteen type configurations while an earlier viewer showed nine. The selected eight categories are used by the completed development subset; the broader discrepancy has not been independently resolved.
+- **Label-view discrepancy:** the pinned dataset card lists thirteen document-type configurations, and the project selects eight. An earlier viewer displayed nine; its historical response is unavailable, so the cause of that difference remains undetermined.
 
 ## Out of scope
 

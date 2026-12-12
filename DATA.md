@@ -1,6 +1,36 @@
 # Data card: Agentsfer Business Document Classification
 
-> **Status:** Earlier project documentation reports completed development sampling, a 7,200-document development subset, data quality assessments, title-masked validation ablation, and confidence analysis. The source manifests, diagnostic outputs, and original experiment records are not present in this checkout; those historical claims were not independently reproduced during Phase 23. The planned 800-document held-out test subset remains deferred until final model selection. Ibrahim Gebrel is responsible for data acquisition, sampling, quality assessment, leakage controls, and classical machine learning integration. See the [Phase 23 evidence inventory](reports/classical-evidence/README.md) for evidence status and handoff requirements.
+> **Status:** Phase 24 reproduced the 6,000-record training and 1,200-record validation subsets from the pinned revision, twice, with matching selected records and fingerprint. Aggregate verification is in [reports/dataset_reproducibility.json](reports/dataset_reproducibility.json). No held-out records were accessed. Historical Phase 23 classical run and analysis claims remain reported, not independently verified; see the [Phase 23 evidence inventory](reports/classical-evidence/README.md).
+
+## Phase 24 dataset reproducibility verification
+
+The existing `agentsfer.data.load_training_data` pipeline loaded only the configured training and validation partitions from `AyoubChLin/Company-document-dataset-v2` at revision `0e9f5198e7e09f858834e544f96ec12436fdbb5e`. The configured seed was 42. Two independent loads from the pinned source and local projected-shard cache selected identical document IDs and labels and produced the same fingerprint. The lazy held-out loader was not invoked.
+
+| Check | Training | Validation |
+|---|---:|---:|
+| Documents | 6,000 | 1,200 |
+| Documents per selected category | 750 | 150 |
+| English documents | 6,000 | 1,200 |
+| Missing or empty text in selected sample | 0 | 0 |
+| Duplicate document IDs in selected sample | 0 | 0 |
+| Duplicate normalized text within split | 0 | 0 |
+| Rows with an unexpected official split | 0 | 0 |
+
+There were zero cross-partition duplicate document IDs, normalized exact-text matches, or shared issuers. All eight configured category quotas matched. See the machine-readable aggregate evidence for per-category counts, repeat-sampling checks, and the source-card checksum. It contains no record IDs or document text.
+
+| Fingerprint comparison | SHA-256 |
+|---|---|
+| Reproduced | `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84` |
+| Previously reported | `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84` |
+| Result | MATCH |
+
+The current Codespace retains the 73 projected training/validation Parquet shards (80,076,890 bytes) in a revision-keyed cache outside the repository. Set `AGENTSFER_DATA_CACHE` to that same external cache root when running the existing pipeline again. The absolute machine path is intentionally not stored in this repository. No test partition file was downloaded or opened. No model training was performed.
+
+### Label-count and licensing metadata review
+
+The pinned dataset card's configuration metadata lists 13 document-type configurations. The project intentionally selects eight of them: `credit_note`, `invoice`, `packing_slip`, `purchase_order`, `quote`, `receipt`, `shipping_order`, and `work_order`. The card checksum and complete type list are recorded in the verification JSON. The earlier nine-label viewer observation is not reproduced by the pinned card; the historical viewer response is unavailable, so its cause remains undetermined. This does not change the configured eight-category experiment.
+
+The pinned card declares Apache-2.0 for the dataset code and generated documents, and lists Northwind, AdventureWorks, and Chinook source data as MIT and Sakila source data as BSD-2. Those declarations do not replace review of the included source-license terms or establish that every source-derived field can be redistributed. Source-license obligations remain a separate review item; no records or license files were added to Git. [Pinned dataset card](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2/blob/0e9f5198e7e09f858834e544f96ec12436fdbb5e/README.md).
 
 ## Source and licence
 
@@ -10,7 +40,9 @@
 - **Dataset provenance:** The dataset contains synthetic, born-digital business documents derived from four open sample databases, with synthetically generated issuing companies.
 - **Reproducibility:** Dataset acquisition uses the pinned repository revision rather than an unversioned or continuously changing dataset reference.
 
-### Development dataset acquisition
+### Previously reported acquisition telemetry
+
+The table below preserves the earlier acquisition measurements recorded before Phase 24. They were not remeasured in Phase 24; Phase 24 used a dedicated external cache and verified its 73 training/validation shards separately.
 
 The development dataset was acquired using revision-specific Parquet shards and column projection. Only the fields required for document classification, deterministic sampling, and data quality assessment were retained in the local cache.
 
