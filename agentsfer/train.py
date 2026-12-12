@@ -9,12 +9,13 @@ import random
 import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
 
+from agentsfer.campaign import CampaignError, ValidationCampaignStore
 from agentsfer.card import ModelCardGenerator
 from agentsfer.config import AppConfig, load_config
 from agentsfer.contracts import DatasetSplit, DataSplit, TextClassifier
@@ -22,12 +23,16 @@ from agentsfer.evaluate import (
     EvaluationSummary,
     FinalEvaluationCampaign,
     FrozenSelection,
-    aggregate_metrics,
     evaluate_model,
-    freeze_validation_selection,
+    heldout_evaluation_identity,
+    recover_completed_final_report,
 )
 from agentsfer.registry import VersionedModelRegistry
-from agentsfer.tracking import ExperimentTracker, TrackingError
+from agentsfer.tracking import (
+    ExperimentTracker,
+    TrackingError,
+    configuration_fingerprint,
+)
 
 
 class TrainingIntegrationError(RuntimeError):
@@ -262,200 +267,237 @@ class TrainingOrchestrator:
                 "campaign_id must contain only letters, digits, hyphens, or underscores"
             )
 
-        classes = self.config.dataset.categories
-        training_examples = data.train.training_examples()
-        validation_examples = data.validation.training_examples()
+        reports_dir = self.tracker.results_path.parent
+        campaign_store = ValidationCampaignStore(reports_dir)
+        campaign_store.begin(
+            campaign_id,
+            candidates=tuple(self.config.models.candidates),
+            seeds=selected_seeds,
+            dataset_fingerprint=data.dataset_fingerprint,
+            configuration_fingerprint_value=configuration_fingerprint(self.config),
+            tie_delta=self.config.evaluation.effective_tie_delta,
+        )
         trained: list[TrainedRun] = []
-        validation_by_model: dict[str, list[EvaluationSummary]] = {}
-        for model_id in self.config.models.candidates:
-            adapter = adapters[model_id]
-            if adapter.model_id != model_id:
-                raise TrainingIntegrationError(f"Adapter model_id mismatch for {model_id}")
-            if adapter.artifact_type not in {"classical", "huggingface", "huggingface_external"}:
-                raise TrainingIntegrationError(f"Unsupported artifact_type from adapter {model_id}")
-            for method_name in (
-                "create_model",
-                "hyperparameters",
-                "model_settings",
-                "save_artifacts",
-                "deserialize_model",
-            ):
-                if not callable(getattr(adapter, method_name, None)):
+        card_failures: list[BaseException] = []
+        try:
+            classes = self.config.dataset.categories
+            training_examples = data.train.training_examples()
+            validation_examples = data.validation.training_examples()
+            for model_id in self.config.models.candidates:
+                adapter = adapters[model_id]
+                if adapter.model_id != model_id:
+                    raise TrainingIntegrationError(f"Adapter model_id mismatch for {model_id}")
+                if adapter.artifact_type not in {
+                    "classical",
+                    "huggingface",
+                    "huggingface_external",
+                }:
                     raise TrainingIntegrationError(
-                        f"{model_id} adapter must implement {method_name}(...)"
+                        f"Unsupported artifact_type from adapter {model_id}"
                     )
-            if adapter.artifact_type == "huggingface_external" and not callable(
-                getattr(adapter, "resolve_external_artifact", None)
-            ):
-                raise TrainingIntegrationError(
-                    f"{model_id} external adapter must implement "
-                    "resolve_external_artifact(repo_id, revision, files)"
-                )
-            for seed in selected_seeds:
-                seed_everything(
-                    seed, deterministic=self.config.reproducibility.deterministic_algorithms
-                )
-                hyperparameters = dict(adapter.hyperparameters(seed=seed))
-                model_settings = dict(adapter.model_settings(seed=seed))
-                handle = self.tracker.start_run(
-                    model_name=model_id,
-                    hyperparameters=hyperparameters,
-                    random_seed=seed,
-                    dataset_fingerprint=data.dataset_fingerprint,
-                )
-                try:
-                    library_versions = self.tracker.get_run_record(handle.run_id)[
-                        "library_versions"
-                    ]
-                    model = adapter.create_model(seed=seed)
-                    if not isinstance(model, TextClassifier):
+                for method_name in (
+                    "create_model",
+                    "hyperparameters",
+                    "model_settings",
+                    "save_artifacts",
+                    "deserialize_model",
+                ):
+                    if not callable(getattr(adapter, method_name, None)):
                         raise TrainingIntegrationError(
-                            f"{model_id} does not implement TextClassifier"
+                            f"{model_id} adapter must implement {method_name}(...)"
                         )
-                    started = time.perf_counter()
-                    model.fit(training_examples, validation_examples, seed=seed)
-                    fit_seconds = time.perf_counter() - started
-                    training_result = evaluate_model(
-                        model, data.train, classes, measure_latency=False
+                if adapter.artifact_type == "huggingface_external" and not callable(
+                    getattr(adapter, "resolve_external_artifact", None)
+                ):
+                    raise TrainingIntegrationError(
+                        f"{model_id} external adapter must implement "
+                        "resolve_external_artifact(repo_id, revision, files)"
                     )
-                    validation_result = evaluate_model(
-                        model,
-                        data.validation,
-                        classes,
-                        warmup_runs=self.config.evaluation.warmup_runs,
+                for seed in selected_seeds:
+                    seed_everything(
+                        seed, deterministic=self.config.reproducibility.deterministic_algorithms
                     )
-                    with tempfile.TemporaryDirectory(prefix="agentsfer-model-") as temporary:
-                        saved_artifacts = adapter.save_artifacts(model, Path(temporary))
-                        external_revision = None
-                        registration_metadata = {
-                            "model_name": model_id,
-                            "experiment_id": handle.run_id,
-                            "model_settings": model_settings,
-                            "dataset_fingerprint": data.dataset_fingerprint,
-                            "metrics": validation_result.metrics,
-                            "library_versions": library_versions,
-                        }
-                        if isinstance(saved_artifacts, ExternalHubArtifact):
-                            if adapter.artifact_type != "huggingface_external":
-                                raise TrainingIntegrationError(
-                                    "ExternalHubArtifact requires "
-                                    "artifact_type='huggingface_external'"
-                                )
-                            version = self.registry.register_external_huggingface(
-                                repo_id=saved_artifacts.repo_id,
-                                revision=saved_artifacts.revision,
-                                files=saved_artifacts.files,
-                                **registration_metadata,
-                            )
-                            external_revision = saved_artifacts.revision
-                        else:
-                            artifact_paths = dict(saved_artifacts)
-                            if not artifact_paths:
-                                raise TrainingIntegrationError(
-                                    f"{model_id} saved no model artifacts"
-                                )
-                            if adapter.artifact_type == "huggingface_external":
-                                raise TrainingIntegrationError(
-                                    "External Hugging Face adapters must return ExternalHubArtifact"
-                                )
-                            version = self.registry.register(
-                                artifacts=artifact_paths,
-                                artifact_type=adapter.artifact_type,
-                                **registration_metadata,
-                            )
-                    self.tracker.complete_run(
-                        handle,
-                        training_metrics=training_result.metrics,
-                        validation_metrics=validation_result.metrics,
-                        training_duration_seconds=fit_seconds,
-                        registered_model_version=version,
-                        external_model_revision=external_revision,
+                    hyperparameters = dict(adapter.hyperparameters(seed=seed))
+                    model_settings = dict(adapter.model_settings(seed=seed))
+                    handle = self.tracker.start_run(
+                        model_name=model_id,
+                        hyperparameters=hyperparameters,
+                        random_seed=seed,
+                        dataset_fingerprint=data.dataset_fingerprint,
+                        campaign_id=campaign_id,
                     )
-                    card_path = self.cards.generate(version)
-                    run = TrainedRun(
-                        model_id=model_id,
-                        seed=seed,
-                        run_id=handle.run_id,
-                        model_version=version,
-                        card_path=card_path,
-                        training=training_result,
-                        validation=validation_result,
-                        training_duration_seconds=fit_seconds,
-                    )
-                    trained.append(run)
-                    validation_by_model.setdefault(model_id, []).append(validation_result)
-                except Exception as exc:
                     try:
-                        self.tracker.fail_run(handle, exc)
-                    except TrackingError:
-                        pass
-                    raise
-        selection = freeze_validation_selection(
-            validation_by_model, tie_delta=self.config.evaluation.effective_tie_delta
-        )
-        candidate_runs = [run for run in trained if run.model_id == selection.model_id]
-        best_score = max(run.validation.metrics["macro_f1"] for run in candidate_runs)
-        effective_ties = [
-            run
-            for run in candidate_runs
-            if best_score - run.validation.metrics["macro_f1"]
-            <= self.config.evaluation.effective_tie_delta
-        ]
-        representative = min(
-            effective_ties,
-            key=lambda run: (
-                run.validation.latency.p95_ms
-                if run.validation.latency is not None
-                else float("inf"),
-                run.seed,
-            ),
-        )
-        selection = replace(
-            selection,
-            registry_version=representative.model_version,
-            run_id=representative.run_id,
+                        library_versions = self.tracker.get_run_record(handle.run_id)[
+                            "library_versions"
+                        ]
+                        model = adapter.create_model(seed=seed)
+                        if not isinstance(model, TextClassifier):
+                            raise TrainingIntegrationError(
+                                f"{model_id} does not implement TextClassifier"
+                            )
+                        started = time.perf_counter()
+                        model.fit(training_examples, validation_examples, seed=seed)
+                        fit_seconds = time.perf_counter() - started
+                        training_result = evaluate_model(
+                            model, data.train, classes, measure_latency=False
+                        )
+                        validation_result = evaluate_model(
+                            model,
+                            data.validation,
+                            classes,
+                            warmup_runs=self.config.evaluation.warmup_runs,
+                        )
+                        with tempfile.TemporaryDirectory(prefix="agentsfer-model-") as temporary:
+                            saved_artifacts = adapter.save_artifacts(model, Path(temporary))
+                            external_revision = None
+                            registration_metadata = {
+                                "model_name": model_id,
+                                "experiment_id": handle.run_id,
+                                "model_settings": model_settings,
+                                "dataset_fingerprint": data.dataset_fingerprint,
+                                "metrics": validation_result.metrics,
+                                "library_versions": library_versions,
+                            }
+                            if isinstance(saved_artifacts, ExternalHubArtifact):
+                                if adapter.artifact_type != "huggingface_external":
+                                    raise TrainingIntegrationError(
+                                        "ExternalHubArtifact requires "
+                                        "artifact_type='huggingface_external'"
+                                    )
+                                version = self.registry.register_external_huggingface(
+                                    repo_id=saved_artifacts.repo_id,
+                                    revision=saved_artifacts.revision,
+                                    files=saved_artifacts.files,
+                                    **registration_metadata,
+                                )
+                                external_revision = saved_artifacts.revision
+                            else:
+                                artifact_paths = dict(saved_artifacts)
+                                if not artifact_paths:
+                                    raise TrainingIntegrationError(
+                                        f"{model_id} saved no model artifacts"
+                                    )
+                                if adapter.artifact_type == "huggingface_external":
+                                    raise TrainingIntegrationError(
+                                        "External Hugging Face adapters must return "
+                                        "ExternalHubArtifact"
+                                    )
+                                version = self.registry.register(
+                                    artifacts=artifact_paths,
+                                    artifact_type=adapter.artifact_type,
+                                    **registration_metadata,
+                                )
+                        self.tracker.complete_run(
+                            handle,
+                            training_metrics=training_result.metrics,
+                            validation_metrics=validation_result.metrics,
+                            training_duration_seconds=fit_seconds,
+                            registered_model_version=version,
+                            external_model_revision=external_revision,
+                        )
+                    except Exception as exc:
+                        try:
+                            self.tracker.fail_run(handle, exc)
+                        except TrackingError:
+                            pass
+                        raise
+
+                    run_record = self.tracker.get_run_record(handle.run_id)
+                    campaign_store.record_registered_run(campaign_id, run_record, self.registry)
+                    try:
+                        card_path = self.cards.generate(version)
+                        card_content = card_path.read_text(encoding="utf-8")
+                        campaign_store.mark_card_complete(
+                            campaign_id, handle.run_id, card_path, card_content
+                        )
+                        trained.append(
+                            TrainedRun(
+                                model_id=model_id,
+                                seed=seed,
+                                run_id=handle.run_id,
+                                model_version=version,
+                                card_path=card_path,
+                                training=training_result,
+                                validation=validation_result,
+                                training_duration_seconds=fit_seconds,
+                            )
+                        )
+                    except Exception as exc:
+                        campaign_store.mark_card_failed(campaign_id, handle.run_id, exc)
+                        card_failures.append(exc)
+        except Exception as exc:
+            try:
+                campaign_store.mark_training_failed(campaign_id, exc)
+            except CampaignError:
+                pass
+            raise
+
+        if card_failures:
+            campaign_store.require_card_recovery(campaign_id, card_failures[0])
+            failure_types = ", ".join(type(error).__name__ for error in card_failures)
+            raise TrainingIntegrationError(
+                "Validation campaign requires model card recovery before selection; "
+                f"failure types: {failure_types}"
+            )
+
+        selection = campaign_store.complete(
+            campaign_id,
+            config=self.config,
+            tracker=self.tracker,
+            registry=self.registry,
+            cards=self.cards,
+            dataset_fingerprint=data.dataset_fingerprint,
         )
         final_result = None
         if final_test:
-            final_adapter = adapters[selection.model_id]
-            external_resolver = None
-            selected_metadata = self.registry.metadata(selection.registry_version)
-            if selected_metadata.get("artifact_type") == "huggingface_external":
-                resolver = getattr(final_adapter, "resolve_external_artifact", None)
-                if not callable(resolver):
-                    raise TrainingIntegrationError(
-                        "External Hugging Face adapter must implement "
-                        "resolve_external_artifact(repo_id, revision, files)"
-                    )
-                external_resolver = resolver
-            deserializer = getattr(final_adapter, "deserialize_model", None)
-            if not callable(deserializer):
-                raise TrainingIntegrationError(
-                    f"{selection.model_id} adapter must implement deserialize_model(verified_path)"
-                )
-            final_result = FinalEvaluationCampaign(
-                campaign_id, reports_dir=self.tracker.results_path.parent
-            ).evaluate_final(
-                selection=selection,
+            final_result = _evaluate_campaign(
+                campaign_id=campaign_id,
+                config=self.config,
+                data=data,
+                adapters=adapters,
+                tracker=self.tracker,
                 registry=self.registry,
-                deserializer=deserializer,
-                external_resolver=external_resolver,
-                test_loader=data.load_test,
-                classes=classes,
-                warmup_runs=self.config.evaluation.warmup_runs,
-                excluded_issuers=data.development_issuers,
-                excluded_document_ids=data.development_document_ids,
+                cards=self.cards,
+                reports_dir=reports_dir,
             )
         return TrainingCampaignResult(
             campaign_id=campaign_id,
             runs=tuple(trained),
-            aggregates={
-                model_id: aggregate_metrics(values)
-                for model_id, values in validation_by_model.items()
-            },
+            aggregates=selection.validation_aggregates,
             selection=selection,
             final_evaluation=final_result,
         )
+
+
+def _evaluate_campaign(
+    *,
+    campaign_id: str,
+    config: AppConfig,
+    data: TrainingData,
+    adapters: Mapping[str, TrainingAdapter],
+    tracker: ExperimentTracker,
+    registry: VersionedModelRegistry,
+    cards: ModelCardGenerator,
+    reports_dir: Path,
+) -> EvaluationSummary:
+    return FinalEvaluationCampaign(
+        campaign_id,
+        reports_dir,
+        heldout_evaluation_identity(config),
+    ).evaluate_final(
+        campaign_store=ValidationCampaignStore(reports_dir),
+        config=config,
+        tracker=tracker,
+        registry=registry,
+        cards=cards,
+        dataset_fingerprint=data.dataset_fingerprint,
+        adapters=dict(adapters),
+        test_loader=data.load_test,
+        classes=config.dataset.categories,
+        warmup_runs=config.evaluation.warmup_runs,
+        excluded_issuers=data.development_issuers,
+        excluded_document_ids=data.development_document_ids,
+    )
 
 
 def _load_training_data(config: AppConfig) -> TrainingData:
@@ -481,22 +523,81 @@ def _load_training_data(config: AppConfig) -> TrainingData:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Train and compare Agentsfer document classifiers")
     parser.add_argument("--config", default="configs/base.yaml")
-    parser.add_argument("--campaign-id", default="training")
+    parser.add_argument("--campaign-id", default="development-01")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--validation-only", action="store_true")
+    modes.add_argument("--final-evaluation", action="store_true")
+    modes.add_argument("--end-to-end", action="store_true")
+    modes.add_argument("--recover-cards", action="store_true")
+    modes.add_argument("--recover-final-report", action="store_true")
     args = parser.parse_args(argv)
     config = load_config(args.config)
-    data = _load_training_data(config)
-    adapters = load_default_adapters(config)
+    if args.recover_final_report:
+        report = recover_completed_final_report("reports", config)
+        print(
+            json.dumps(
+                {
+                    "campaign_id": report["campaign_id"],
+                    "status": "report_recovered_without_reevaluation",
+                    "heldout_identity_sha256": report["heldout_identity_sha256"],
+                },
+                sort_keys=True,
+            )
+        )
+        return 0
     tracker = ExperimentTracker(config)
     registry = VersionedModelRegistry(config)
     cards = ModelCardGenerator(config, registry, tracker)
-    result = TrainingOrchestrator(config, tracker, registry, cards).run(
-        data, adapters, campaign_id=args.campaign_id, final_test=True
-    )
-    print(
-        json.dumps(
-            {"campaign_id": result.campaign_id, "selected_model_id": result.selected_model_id}
+    reports_dir = tracker.results_path.parent
+    if args.recover_cards:
+        selection = ValidationCampaignStore(reports_dir).recover_cards(
+            args.campaign_id,
+            config=config,
+            tracker=tracker,
+            registry=registry,
+            cards=cards,
         )
-    )
+        output = {
+            "campaign_id": args.campaign_id,
+            "status": "completed",
+            "selected_model_id": selection.model_id,
+            "registry_version": selection.registry_version,
+            "run_id": selection.run_id,
+        }
+    elif args.final_evaluation:
+        data = _load_training_data(config)
+        adapters = load_default_adapters(config)
+        summary = _evaluate_campaign(
+            campaign_id=args.campaign_id,
+            config=config,
+            data=data,
+            adapters=adapters,
+            tracker=tracker,
+            registry=registry,
+            cards=cards,
+            reports_dir=reports_dir,
+        )
+        output = {"campaign_id": args.campaign_id, "final_evaluation": summary.to_dict()}
+    else:
+        data = _load_training_data(config)
+        adapters = load_default_adapters(config)
+        result = TrainingOrchestrator(config, tracker, registry, cards).run(
+            data,
+            adapters,
+            campaign_id=args.campaign_id,
+            final_test=args.end_to_end,
+        )
+        output = {
+            "campaign_id": result.campaign_id,
+            "status": "completed",
+            "selected_model_id": result.selected_model_id,
+            "registry_version": result.selection.registry_version,
+            "run_id": result.selection.run_id,
+            "final_evaluation": (
+                result.final_evaluation.to_dict() if result.final_evaluation is not None else None
+            ),
+        }
+    print(json.dumps(output, sort_keys=True))
     return 0
 
 

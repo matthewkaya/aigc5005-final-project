@@ -8,7 +8,9 @@ import os
 import statistics
 import tempfile
 import time
+import uuid
 from collections.abc import Callable, Collection, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -52,6 +54,10 @@ class FrozenSelection:
     tie_delta: float
     registry_version: str | None = None
     run_id: str | None = None
+    campaign_id: str | None = None
+    dataset_fingerprint: str | None = None
+    configuration_fingerprint: str | None = None
+    evidence_sha256: str | None = None
 
 
 def freeze_validation_selection(
@@ -217,10 +223,145 @@ def select_validation_model(
     return min(tied, key=lambda model_id: (latency(model_id), model_id))
 
 
-class FinalEvaluationCampaign:
-    """Persist a one-attempt final-test gate per campaign; independent IDs are separate runs."""
+@dataclass(frozen=True, slots=True)
+class HeldOutEvaluationIdentity:
+    """Identity for the configured held-out sample, computable before test acquisition."""
 
-    def __init__(self, campaign_id: str, reports_dir: str | Path = "reports") -> None:
+    identity_sha256: str
+    policy: dict[str, Any]
+
+
+def heldout_evaluation_identity(config: Any) -> HeldOutEvaluationIdentity:
+    """Hash the pinned test selection policy without reading held-out records."""
+
+    from agentsfer.data import (
+        DATASET_ID,
+        DATASET_REVISION,
+        DEFAULT_SAMPLING_SEED,
+        DOCUMENT_LABELS,
+        SAMPLING_POLICY_VERSION,
+        TEST_QUOTA,
+    )
+
+    settings = config.dataset
+    quota = settings.target_rows_per_category[DataSplit.TEST]
+    if (
+        settings.repository != DATASET_ID
+        or settings.revision != DATASET_REVISION
+        or tuple(sorted(settings.categories)) != tuple(sorted(DOCUMENT_LABELS))
+        or settings.text_column != "file_content"
+        or settings.label_column != "document_type"
+        or settings.split_column != "split"
+        or settings.issuer_column != "company"
+        or settings.language_column != "locale"
+        or settings.language_value != "en"
+        or config.project.random_seed != DEFAULT_SAMPLING_SEED
+        or quota != TEST_QUOTA
+        or not settings.preserve_official_issuer_splits
+    ):
+        raise EvaluationError("Held-out identity differs from the pinned sampling policy")
+    policy = {
+        "dataset_repository": DATASET_ID,
+        "dataset_revision": DATASET_REVISION,
+        "official_partition": DataSplit.TEST.value,
+        "categories": sorted(settings.categories),
+        "text_column": settings.text_column,
+        "label_column": settings.label_column,
+        "split_column": settings.split_column,
+        "issuer_column": settings.issuer_column,
+        "language_column": settings.language_column,
+        "language_value": settings.language_value,
+        "sampling_seed": config.project.random_seed,
+        "sampling_policy_version": SAMPLING_POLICY_VERSION,
+        "quota_per_category": quota,
+        "preserve_official_issuer_splits": settings.preserve_official_issuer_splits,
+    }
+    digest = hashlib.sha256(
+        json.dumps(policy, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return HeldOutEvaluationIdentity(digest, policy)
+
+
+def _test_manifest_fingerprint(split: DatasetSplit, identity: HeldOutEvaluationIdentity) -> str:
+    manifest = {
+        "identity_sha256": identity.identity_sha256,
+        "records": [
+            {
+                "document_id_sha256": hashlib.sha256(record.doc_id.encode("utf-8")).hexdigest(),
+                "issuer_sha256": hashlib.sha256(
+                    record.company.casefold().encode("utf-8")
+                ).hexdigest(),
+                "label": record.document_type,
+                "text_sha256": hashlib.sha256(record.file_content.encode("utf-8")).hexdigest(),
+            }
+            for record in sorted(split.records, key=lambda row: row.doc_id)
+        ],
+    }
+    return hashlib.sha256(
+        json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
+def _gate_seal(record: dict[str, Any]) -> dict[str, Any]:
+    body = {key: value for key, value in record.items() if key != "record_sha256"}
+    encoded = json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return {**body, "record_sha256": hashlib.sha256(encoded).hexdigest()}
+
+
+def _write_gate(path: Path, record: dict[str, Any]) -> None:
+    encoded = json.dumps(_gate_seal(record), indent=2, sort_keys=True, allow_nan=False) + "\n"
+    descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _read_gate(path: Path) -> dict[str, Any]:
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise EvaluationError("Held-out evaluation ledger is missing or corrupted") from exc
+    if not isinstance(record, dict):
+        raise EvaluationError("Held-out evaluation ledger schema is invalid")
+    recorded = record.get("record_sha256")
+    body = {key: value for key, value in record.items() if key != "record_sha256"}
+    encoded = json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    if not isinstance(recorded, str) or hashlib.sha256(encoded).hexdigest() != recorded:
+        raise EvaluationError("Held-out evaluation ledger checksum is invalid")
+    return record
+
+
+@contextmanager
+def _evaluation_lock(path: Path):
+    lock_path = path.with_suffix(".lock")
+    try:
+        descriptor = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError as exc:
+        raise EvaluationError(
+            "Held-out evaluation is already active or has an interrupted lock; fail closed"
+        ) from exc
+    try:
+        yield
+    finally:
+        os.close(descriptor)
+        lock_path.unlink(missing_ok=True)
+
+
+class FinalEvaluationCampaign:
+    """Single-use local gate keyed by held-out data policy, not campaign or model IDs."""
+
+    def __init__(
+        self,
+        campaign_id: str,
+        reports_dir: str | Path,
+        identity: HeldOutEvaluationIdentity,
+    ) -> None:
         if not campaign_id or any(
             char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
             for char in campaign_id
@@ -230,115 +371,235 @@ class FinalEvaluationCampaign:
             )
         self.campaign_id = campaign_id
         self.reports_dir = Path(reports_dir)
+        self.identity = identity
         self.ledger_dir = self.reports_dir / "final_evaluations"
+        self.ledger_path = self.ledger_dir / f"{identity.identity_sha256}.json"
 
     def evaluate_final(
         self,
         *,
-        selection: FrozenSelection,
+        campaign_store: Any,
+        config: Any,
+        tracker: Any,
         registry: VersionedModelRegistry,
-        deserializer: Callable[[Path], TextClassifier],
-        external_resolver: Callable[[str, str, tuple[str, ...]], str | Path] | None = None,
+        cards: Any,
+        dataset_fingerprint: str,
+        adapters: dict[str, Any],
         test_loader: Callable[[], DatasetSplit],
         classes: Sequence[str],
         warmup_runs: int = 20,
         excluded_issuers: Collection[str] = (),
         excluded_document_ids: Collection[str] = (),
     ) -> EvaluationSummary:
-        """Access the lazy test provider once, only after a validation selection is supplied."""
+        """Verify selection and artifact first; persist authorization before lazy test access."""
 
-        if not isinstance(selection, FrozenSelection) or not selection.model_id:
-            raise EvaluationError("Freeze validation model selection before final test access")
-        if not selection.registry_version:
-            raise EvaluationError("Selection does not contain a frozen registry version")
-        if not selection.run_id:
+        configured_identity = heldout_evaluation_identity(config)
+        if configured_identity != self.identity:
             raise EvaluationError(
-                "Selection does not identify the validation-selected experiment run"
+                "Held-out evaluation identity does not match the pinned configured sampling policy"
             )
-        self.ledger_dir.mkdir(parents=True, exist_ok=True)
-        marker = self.ledger_dir / f"{self.campaign_id}.json"
         try:
-            descriptor = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-        except FileExistsError as exc:
-            raise EvaluationError(
-                f"Final test has already been attempted for campaign {self.campaign_id}"
-            ) from exc
-        started_record = {
-            "campaign_id": self.campaign_id,
-            "selected_model_id": selection.model_id,
-            "selected_registry_version": selection.registry_version,
-            "selected_run_id": selection.run_id,
-            "validation_macro_f1_means": selection.validation_means,
-            "validation_aggregates": selection.validation_aggregates,
-            "validation_results": selection.validation_results,
-            "effective_tie_delta": selection.tie_delta,
-            "status": "started",
-            "started_at_utc": datetime.now(UTC).isoformat(),
-        }
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            json.dump(started_record, stream, sort_keys=True)
-            stream.flush()
-            os.fsync(stream.fileno())
-        try:
-            load_started = time.perf_counter()
-            try:
-                metadata = registry.metadata(selection.registry_version)
-                if (
-                    metadata.get("model_name") != selection.model_id
-                    or metadata.get("experiment_id") != selection.run_id
-                    or metadata.get("version") != selection.registry_version
-                ):
-                    raise EvaluationError(
-                        "Registry version does not match the frozen validation model and run"
-                    )
-                if metadata.get("artifact_type") == "huggingface_external":
-                    if external_resolver is None:
-                        raise EvaluationError(
-                            "External model evaluation requires its pinned-revision resolver"
-                        )
-                    model = registry.load_external_verified(
-                        selection.registry_version, external_resolver, deserializer
-                    )
-                else:
-                    model = registry.load_verified(selection.registry_version, deserializer)
-            except RegistryError as exc:
-                raise EvaluationError(
-                    "Cannot integrity-load selected model version "
-                    f"{selection.registry_version}: {exc}"
-                ) from exc
-            if model.model_id != selection.model_id:
-                raise EvaluationError(
-                    "Verified artifact does not match the frozen validation selection"
-                )
-            model_load_duration_seconds = time.perf_counter() - load_started
-            test_split = test_loader()
-            if test_split.name is not DataSplit.TEST:
-                raise EvaluationError("Final evaluation provider must return the test split")
-            known_issuers = {issuer.strip().casefold() for issuer in excluded_issuers}
-            test_issuers = {record.company.strip().casefold() for record in test_split.records}
-            if known_issuers & test_issuers:
-                raise EvaluationError("Issuer overlap detected between development and test splits")
-            if {record.doc_id for record in test_split.records} & set(excluded_document_ids):
-                raise EvaluationError(
-                    "Document ID overlap detected between development and test splits"
-                )
-            summary = evaluate_model(
-                model, test_split, classes, warmup_runs=warmup_runs, measure_latency=True
+            selection = campaign_store.load_completed(
+                self.campaign_id,
+                config=config,
+                tracker=tracker,
+                registry=registry,
+                cards=cards,
+                dataset_fingerprint=dataset_fingerprint,
             )
-            completed = {
-                **started_record,
-                "status": "completed",
-                "completed_at_utc": datetime.now(UTC).isoformat(),
-                "model_load_duration_seconds": model_load_duration_seconds,
-                "evaluation": summary.to_dict(),
-            }
-            _atomic_json(marker, completed)
-            _update_final_report(self.reports_dir / "final.json", self.campaign_id, completed)
-            return summary
         except Exception as exc:
-            failed = {**started_record, "status": "failed", "failure_type": type(exc).__name__}
-            _atomic_json(marker, failed)
-            raise
+            if isinstance(exc, EvaluationError):
+                raise
+            raise EvaluationError(f"Validation campaign evidence was rejected: {exc}") from exc
+        if not selection.registry_version or not selection.run_id:
+            raise EvaluationError("Validated selection has no frozen registry version or run ID")
+        adapter = adapters.get(selection.model_id)
+        if adapter is None or not callable(getattr(adapter, "deserialize_model", None)):
+            raise EvaluationError("Selected model adapter is unavailable")
+
+        self.ledger_dir.mkdir(parents=True, exist_ok=True)
+        self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        access_started = False
+        with _evaluation_lock(self.ledger_path):
+            state: dict[str, Any] | None = None
+            attempt: dict[str, Any] | None = None
+            try:
+                if self.ledger_path.exists():
+                    state = _read_gate(self.ledger_path)
+                    if state.get("identity") != self.identity.policy:
+                        raise EvaluationError(
+                            "Held-out identity does not match the existing ledger"
+                        )
+                    if state.get("status") not in {"FAILED_PRE_ACCESS", "AUTHORIZED"}:
+                        raise EvaluationError(
+                            "Held-out evaluation was already started; a new ID cannot "
+                            "bypass the gate"
+                        )
+                else:
+                    state = {
+                        "schema_version": 1,
+                        "identity": self.identity.policy,
+                        "identity_sha256": self.identity.identity_sha256,
+                        "attempts": [],
+                    }
+                attempt = {
+                    "attempt_id": uuid.uuid4().hex,
+                    "campaign_id": self.campaign_id,
+                    "selected_model_id": selection.model_id,
+                    "selected_registry_version": selection.registry_version,
+                    "selected_run_id": selection.run_id,
+                    "validation_campaign_sha256": selection.evidence_sha256,
+                    "status": "AUTHORIZED",
+                    "stage": "authorized_before_test_access",
+                    "test_access_started": False,
+                    "authorized_at_utc": datetime.now(UTC).isoformat(),
+                    "failure_type": None,
+                }
+                state["attempts"].append(attempt)
+                state["status"] = "AUTHORIZED"
+                _write_gate(self.ledger_path, state)
+
+                model_load_started = time.perf_counter()
+                metadata = registry.metadata(selection.registry_version)
+                try:
+                    if metadata.get("artifact_type") == "huggingface_external":
+                        resolver = getattr(adapter, "resolve_external_artifact", None)
+                        if not callable(resolver):
+                            raise EvaluationError(
+                                "Selected external model has no pinned artifact resolver"
+                            )
+                        model = registry.load_external_verified(
+                            selection.registry_version, resolver, adapter.deserialize_model
+                        )
+                    else:
+                        model = registry.load_verified(
+                            selection.registry_version, adapter.deserialize_model
+                        )
+                except RegistryError as exc:
+                    raise EvaluationError(
+                        "Cannot integrity-load selected model version "
+                        f"{selection.registry_version}: {exc}"
+                    ) from exc
+                except Exception as exc:
+                    raise EvaluationError(
+                        f"Selected artifact could not be deserialized: {type(exc).__name__}"
+                    ) from exc
+                if model.model_id != selection.model_id:
+                    raise EvaluationError(
+                        "Verified artifact does not match frozen validation selection"
+                    )
+                model_load_duration_seconds = time.perf_counter() - model_load_started
+
+                attempt["status"] = "IN_PROGRESS"
+                attempt["stage"] = "test_acquisition_started"
+                attempt["test_access_started"] = True
+                attempt["test_access_started_at_utc"] = datetime.now(UTC).isoformat()
+                state["status"] = "IN_PROGRESS"
+                _write_gate(self.ledger_path, state)
+                access_started = True
+
+                test_split = test_loader()
+                attempt["test_manifest_sha256"] = _test_manifest_fingerprint(
+                    test_split, self.identity
+                )
+                attempt["test_subset_count"] = len(test_split.records)
+                attempt["stage"] = "test_subset_acquired"
+                _write_gate(self.ledger_path, state)
+                if test_split.name is not DataSplit.TEST:
+                    raise EvaluationError("Final evaluation provider must return the test split")
+                quota = self.identity.policy["quota_per_category"]
+                expected_categories = set(self.identity.policy["categories"])
+                if len(test_split.records) != quota * len(expected_categories):
+                    raise EvaluationError(
+                        "Held-out subset count does not match its pinned identity"
+                    )
+                counts = {label: 0 for label in expected_categories}
+                for record in test_split.records:
+                    if record.locale != self.identity.policy["language_value"]:
+                        raise EvaluationError("Held-out subset contains an unsupported language")
+                    if record.document_type not in counts:
+                        raise EvaluationError("Held-out subset contains an unsupported category")
+                    counts[record.document_type] += 1
+                if any(count != quota for count in counts.values()):
+                    raise EvaluationError("Held-out category quotas do not match pinned identity")
+                known_issuers = {issuer.strip().casefold() for issuer in excluded_issuers}
+                test_issuers = {record.company.strip().casefold() for record in test_split.records}
+                if known_issuers & test_issuers:
+                    raise EvaluationError(
+                        "Issuer overlap detected between development and test splits"
+                    )
+                if {record.doc_id for record in test_split.records} & set(excluded_document_ids):
+                    raise EvaluationError(
+                        "Document ID overlap detected between development and test splits"
+                    )
+                summary = evaluate_model(
+                    model, test_split, classes, warmup_runs=warmup_runs, measure_latency=True
+                )
+                completed = {
+                    "campaign_id": self.campaign_id,
+                    "heldout_identity_sha256": self.identity.identity_sha256,
+                    "selected_model_id": selection.model_id,
+                    "selected_registry_version": selection.registry_version,
+                    "selected_run_id": selection.run_id,
+                    "validation_campaign_sha256": selection.evidence_sha256,
+                    "status": "COMPLETED",
+                    "completed_at_utc": datetime.now(UTC).isoformat(),
+                    "model_load_duration_seconds": model_load_duration_seconds,
+                    "test_manifest_sha256": attempt["test_manifest_sha256"],
+                    "evaluation": summary.to_dict(),
+                }
+                attempt["final_report"] = completed
+                attempt.update(completed)
+                attempt["stage"] = "completed"
+                state["status"] = "COMPLETED"
+                _write_gate(self.ledger_path, state)
+                _update_final_report(
+                    self.reports_dir / "final.json", self.identity.identity_sha256, completed
+                )
+                return summary
+            except Exception as exc:
+                if state is not None and attempt is not None and state.get("status") != "COMPLETED":
+                    attempt["status"] = (
+                        "FAILED_AFTER_ACCESS" if access_started else "FAILED_PRE_ACCESS"
+                    )
+                    attempt["failure_stage"] = attempt.get("stage")
+                    attempt["stage"] = (
+                        "failure_after_test_access"
+                        if access_started
+                        else "failure_before_test_access"
+                    )
+                    attempt["failure_type"] = type(exc).__name__
+                    attempt["failed_at_utc"] = datetime.now(UTC).isoformat()
+                    state["status"] = attempt["status"]
+                    try:
+                        _write_gate(self.ledger_path, state)
+                    except OSError:
+                        pass
+                raise
+
+
+def recover_completed_final_report(reports_dir: str | Path, config: Any) -> dict[str, Any]:
+    """Rebuild a missing final.json entry from completed ledger evidence without reevaluation."""
+
+    identity = heldout_evaluation_identity(config)
+    ledger = Path(reports_dir) / "final_evaluations" / f"{identity.identity_sha256}.json"
+    state = _read_gate(ledger)
+    if state.get("status") != "COMPLETED" or state.get("identity") != identity.policy:
+        raise EvaluationError("No completed held-out evaluation is available for report recovery")
+    attempts = state.get("attempts")
+    if not isinstance(attempts, list) or not attempts:
+        raise EvaluationError("Completed evaluation ledger has no attempt history")
+    completed_attempt = attempts[-1]
+    report = completed_attempt.get("final_report")
+    if (
+        completed_attempt.get("status") != "COMPLETED"
+        or not isinstance(report, dict)
+        or report.get("heldout_identity_sha256") != identity.identity_sha256
+        or report.get("status") != "COMPLETED"
+    ):
+        raise EvaluationError("Completed evaluation report evidence is invalid")
+    _update_final_report(Path(reports_dir) / "final.json", identity.identity_sha256, report)
+    return report
 
 
 def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
@@ -356,7 +617,7 @@ def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def _update_final_report(path: Path, campaign_id: str, result: dict[str, Any]) -> None:
+def _update_final_report(path: Path, identity: str, result: dict[str, Any]) -> None:
     lock = path.with_suffix(".lock")
     try:
         descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
@@ -369,7 +630,12 @@ def _update_final_report(path: Path, campaign_id: str, result: dict[str, Any]) -
         )
         if not isinstance(existing, dict) or not isinstance(existing.get("campaigns"), dict):
             raise EvaluationError("reports/final.json has an invalid schema")
-        existing["campaigns"][campaign_id] = result
+        current = existing["campaigns"].get(identity)
+        if current is not None:
+            if current != result:
+                raise EvaluationError("Refusing to overwrite completed final evaluation evidence")
+            return
+        existing["campaigns"][identity] = result
         _atomic_json(path, existing)
     finally:
         lock.unlink(missing_ok=True)
