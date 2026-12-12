@@ -8,12 +8,13 @@ Agentsfer classifies extracted English text into one of eight business-document 
 
 - **Implemented:** typed configuration and shared contracts; pinned dataset acquisition and development sampling; feature preparation; majority and TF-IDF classifiers; a lightweight Hugging Face adapter; experiment tracking; immutable, checksummed model registry; model-card and campaign handling; validation-based selection; held-out evaluation gate; integrity-checked predictor; and Gradio application.
 - **Dataset reproducibility verified:** the pinned training/validation pipeline reproduced the 6,000/1,200 development sample and previously reported fingerprint; see [the aggregate verification](reports/dataset_reproducibility.json). No held-out records were accessed.
+- **Phase 25–26 campaign complete:** 20 validation runs cover four candidates and five seeds. TF-IDF Linear SVM was frozen as the development selection (`v0015`); see [the comparison evidence](reports/model_comparison.json), campaign record, tracker records, and model cards. Candidate bundles are preserved locally outside Git. No held-out data was accessed.
 - **Classical historical evidence reported:** documentation describes 15 validation runs, a title-masked ablation, and confidence/challenging-correct-case analysis. Original run records and analysis outputs are unavailable in this checkout, so those historical results remain unverified and are not imported into the unified campaign tracker. See [the Phase 23 evidence inventory](reports/classical-evidence/README.md).
-- **Pending:** a unified validation campaign over all configured candidates and seeds, pretrained project experiments, frozen project model selection, production model registration, CPU latency benchmarking, one authorized final held-out evaluation, and application deployment. The planned 800-record test subset has not been acquired.
+- **Pending:** one separately authorized final held-out evaluation, production model registration, final feasibility verdict, and application/deployment validation. The held-out subset has not been acquired.
 
-See [SCOPE.md](SCOPE.md) for the feasibility question and criteria, [DATA.md](DATA.md) for data evidence and limits, and [REPORT.md](REPORT.md) for the reported classical results and pending work.
+See [SCOPE.md](SCOPE.md) for the feasibility question and criteria, [DATA.md](DATA.md) for data evidence and limits, and [REPORT.md](REPORT.md) for the reproduced campaign, selection, and remaining work.
 
-The proposed pass thresholds remain a five-seed mean validation Macro F1 of at least 0.85, final held-out Macro F1 of at least 0.85, and CPU batch-one p95 below 5 seconds per document, together with the scope's data/leakage and error-analysis criteria. Classical validation summaries exist, but the unified candidate campaign, final test, and CPU benchmark are pending; the feasibility decision is therefore still open.
+The original thresholds remain unchanged: five-seed mean validation Macro F1 ≥0.85, final held-out Macro F1 ≥0.85, CPU batch-one p95 below 5 seconds per document, plus data/leakage and error-analysis criteria. The non-baseline candidates met the validation threshold and campaign latency was measured below the limit. The held-out evaluation and representative error review remain pending, so the overall feasibility decision is open.
 
 ## Repository structure
 
@@ -87,7 +88,7 @@ python -m agentsfer.train \
   --validation-only
 ```
 
-This executes the configured candidate/seed comparisons, records runs, registers successful artifacts, generates model cards, and freezes a selection only after evidence checks pass. The selection uses mean validation Macro F1, applies `effective_tie_delta`, then uses validation p95 latency and deterministic model-ID tie-breaking. A frozen selection is checked against the campaign, tracker, dataset/configuration fingerprints, candidate/seed records, registry checksums, and model cards. The 15 classical results summarized in the report are existing development evidence; they are not a completed unified campaign or a frozen selection for final evaluation.
+This executes the configured candidate/seed comparisons, records runs, registers successful artifacts, generates model cards, and freezes a selection only after evidence checks pass. The selection uses mean validation Macro F1, applies `effective_tie_delta`, then uses validation p95 latency and deterministic model-ID tie-breaking. A frozen selection is checked against the campaign, tracker, dataset/configuration fingerprints, candidate/seed records, registry checksums, and model cards. The completed Phase 25–26 campaign is documented in `reports/campaigns/phase25-model-training-01.json`; its candidate artifacts remain in the local registry directory used during training and are not committed.
 
 ### Card and report recovery
 
@@ -142,7 +143,7 @@ The gate identity is derived before test acquisition from the pinned dataset/rev
 
 The registry size limit is 90 MiB per bundle. No production model version is currently committed or registered in the repository. Synthetic test artifacts are temporary test outputs, not deployment models.
 
-The configured `lightweight_huggingface` adapter uses `google/bert_uncased_L-2_H-128_A-2` for both model and tokenizer at immutable revision `30b0a37ccaaa32f332884b96992754e246e48c5f`. The adapter is implemented, but project weights have not been downloaded or trained. Its project experiments remain pending; pinning a base checkpoint does not constitute a trained or deployable model.
+The configured `lightweight_huggingface` candidate used `google/bert_uncased_L-2_H-128_A-2` for model and tokenizer at immutable revision `30b0a37ccaaa32f332884b96992754e246e48c5f` in the completed validation campaign. Its trained candidate bundles are preserved locally outside Git; a base checkpoint or development registry version does not constitute a production model.
 
 ## Local Gradio application and future Space
 
@@ -157,7 +158,7 @@ AGENTSFER_REGISTRY_DIRECTORY=registry \
 python app.py
 ```
 
-No project model is currently available to start the application, no `reports/app_check.txt` local fallback evidence has been produced, and no Hugging Face Space has been created. Deployment therefore remains pending. A future Space requires a reviewed model artifact accessible to the runtime, explicit `AGENTSFER_MODEL_VERSION` and registry configuration, compatible CPU dependencies, and a startup check that confirms the server is reachable and prediction/error cases work. Public-space eligibility, hardware availability, and platform privacy operations have not been verified.
+No production model is currently registered for the application, no `reports/app_check.txt` local fallback evidence has been produced, and no Hugging Face Space has been created. Deployment therefore remains pending. A future Space requires a reviewed model artifact accessible to the runtime, explicit `AGENTSFER_MODEL_VERSION` and registry configuration, compatible CPU dependencies, and a startup check that confirms the server is reachable and prediction/error cases work. Public-space eligibility, hardware availability, and platform privacy operations have not been verified.
 
 `app.py` reads `GRADIO_SERVER_NAME` and `GRADIO_SERVER_PORT`; absent those variables it binds to `127.0.0.1:7860`, which is appropriate for local use. For a Space, verify the platform's launch environment binds the app on its externally reachable interface and port; if it does not inject these values, configure `GRADIO_SERVER_NAME=0.0.0.0` and `GRADIO_SERVER_PORT=7860` as Space variables. Do not put credentials in the README or application configuration.
 

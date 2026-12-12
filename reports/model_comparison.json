@@ -1,0 +1,1882 @@
+{
+  "campaign_id": "phase25-model-training-01",
+  "campaign_status": "completed",
+  "dataset": {
+    "fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+    "heldout_loader_invoked": false,
+    "repository": "AyoubChLin/Company-document-dataset-v2",
+    "revision": "0e9f5198e7e09f858834e544f96ec12436fdbb5e",
+    "sampling_seed": 42,
+    "training_count": 6000,
+    "validation_count": 1200
+  },
+  "execution_environment": {
+    "conda_environment": "agentsfer",
+    "device": "CPU",
+    "final_evaluation_performed": false,
+    "heldout_partition_accessed": false,
+    "model_cards_verified": 20,
+    "platform": "Linux-6.8.0-1070-azure-x86_64-with-glibc2.39",
+    "python": "3.12.15",
+    "registry_artifacts_verified": 20
+  },
+  "generated_at_utc": "2026-12-12T20:33:17Z",
+  "historical_classical_comparison": {
+    "reported_claims": {
+      "majority_class": {
+        "accuracy_mean": 0.125,
+        "macro_f1_mean": 0.0278
+      },
+      "tfidf_linear_svm": {
+        "accuracy_mean": 1.0,
+        "macro_f1_mean": 1.0
+      },
+      "tfidf_logistic_regression": {
+        "accuracy_mean": 1.0,
+        "macro_f1_mean": 1.0
+      }
+    },
+    "status": "new reproduced runs; not verification of unavailable historical records"
+  },
+  "runs": [
+    {
+      "architecture": {
+        "feature_count": null,
+        "parameter_count": 4386952
+      },
+      "artifact_bytes": 18265577,
+      "artifact_files": {
+        "config.json": {
+          "sha256": "5c9835fe1f9c05cf7d2e3556c9848aea94174edbc804d4d5540a1e3352d19074",
+          "size_bytes": 1128
+        },
+        "labels.json": {
+          "sha256": "1a8354ef458c6f805d409540f0722d21692f41c92e59edb07d4d741d9ef10c18",
+          "size_bytes": 168
+        },
+        "model.safetensors": {
+          "sha256": "b8714dd31d47f5b873f7f5c6f41e983a3d36caf4fc6b5b57ca710f93933de509",
+          "size_bytes": 17552408
+        },
+        "tokenizer.json": {
+          "sha256": "79ea220416a57ca8acdf069d71875d5d2ddadef66021aeb6c120a7c546c04344",
+          "size_bytes": 711494
+        },
+        "tokenizer_config.json": {
+          "sha256": "9f0c2c65a70ea18113ffa2e717103e7210ea826e7acc3442b69b346686b55a48",
+          "size_bytes": 379
+        }
+      },
+      "artifact_manifest_sha256": "84dbe4769220c7efdc0fd3d7aec2591c7c4d3ff191273e54655fc3e58438ccb7",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "base_model_id": "google/bert_uncased_L-2_H-128_A-2",
+        "base_model_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f",
+        "batch_size": 8,
+        "epochs": 1,
+        "learning_rate": 5e-05,
+        "max_characters": 20000,
+        "max_length": 128,
+        "model_license": "Apache-2.0",
+        "seed": 17,
+        "tokenizer_id": "google/bert_uncased_L-2_H-128_A-2",
+        "tokenizer_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f"
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 10,
+          "runner_up_category": "credit_note",
+          "true_category": "invoice"
+        }
+      ],
+      "model_id": "lightweight_huggingface",
+      "model_version": "v0016",
+      "run_id": "71145701-eca1-4422-8b80-975afb264d02",
+      "seed": 17,
+      "training_duration_seconds": 92.85734029000014,
+      "validation_error_count": 1,
+      "validation_error_pairs": [
+        {
+          "actual": "shipping_order",
+          "count": 1,
+          "predicted": "packing_slip"
+        }
+      ],
+      "validation_metrics": {
+        "accuracy": 0.9991666666666666,
+        "latency_per_document_ms": 6.2747929,
+        "macro_f1": 0.9991666574073045,
+        "precision_macro": 0.9991721854304636,
+        "recall_macro": 0.9991666666666666
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": null,
+        "parameter_count": 4386952
+      },
+      "artifact_bytes": 18265577,
+      "artifact_files": {
+        "config.json": {
+          "sha256": "5c9835fe1f9c05cf7d2e3556c9848aea94174edbc804d4d5540a1e3352d19074",
+          "size_bytes": 1128
+        },
+        "labels.json": {
+          "sha256": "1a8354ef458c6f805d409540f0722d21692f41c92e59edb07d4d741d9ef10c18",
+          "size_bytes": 168
+        },
+        "model.safetensors": {
+          "sha256": "efb10bd65ce518f58322c47b097e81a854fd152651a457d396fb548613e1bb81",
+          "size_bytes": 17552408
+        },
+        "tokenizer.json": {
+          "sha256": "79ea220416a57ca8acdf069d71875d5d2ddadef66021aeb6c120a7c546c04344",
+          "size_bytes": 711494
+        },
+        "tokenizer_config.json": {
+          "sha256": "9f0c2c65a70ea18113ffa2e717103e7210ea826e7acc3442b69b346686b55a48",
+          "size_bytes": 379
+        }
+      },
+      "artifact_manifest_sha256": "8223c6eb6fb6bcb38ea33108b153fe0dd851fd0fd2ec8d35c50b4ed91a514bf1",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "base_model_id": "google/bert_uncased_L-2_H-128_A-2",
+        "base_model_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f",
+        "batch_size": 8,
+        "epochs": 1,
+        "learning_rate": 5e-05,
+        "max_characters": 20000,
+        "max_length": 128,
+        "model_license": "Apache-2.0",
+        "seed": 42,
+        "tokenizer_id": "google/bert_uncased_L-2_H-128_A-2",
+        "tokenizer_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f"
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 8,
+          "runner_up_category": "credit_note",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "shipping_order"
+        }
+      ],
+      "model_id": "lightweight_huggingface",
+      "model_version": "v0017",
+      "run_id": "3fbf1af4-07dd-4138-a9ae-de1f1bcefc38",
+      "seed": 42,
+      "training_duration_seconds": 89.00234769099916,
+      "validation_error_count": 1,
+      "validation_error_pairs": [
+        {
+          "actual": "shipping_order",
+          "count": 1,
+          "predicted": "work_order"
+        }
+      ],
+      "validation_metrics": {
+        "accuracy": 0.9991666666666666,
+        "latency_per_document_ms": 5.7874516,
+        "macro_f1": 0.9991666574073046,
+        "precision_macro": 0.9991721854304636,
+        "recall_macro": 0.9991666666666666
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": null,
+        "parameter_count": 4386952
+      },
+      "artifact_bytes": 18265577,
+      "artifact_files": {
+        "config.json": {
+          "sha256": "5c9835fe1f9c05cf7d2e3556c9848aea94174edbc804d4d5540a1e3352d19074",
+          "size_bytes": 1128
+        },
+        "labels.json": {
+          "sha256": "1a8354ef458c6f805d409540f0722d21692f41c92e59edb07d4d741d9ef10c18",
+          "size_bytes": 168
+        },
+        "model.safetensors": {
+          "sha256": "f2b059f8bc05915c2aa7a45f1562b964b6cac2da3244f3b5b5f72b07327c5d17",
+          "size_bytes": 17552408
+        },
+        "tokenizer.json": {
+          "sha256": "79ea220416a57ca8acdf069d71875d5d2ddadef66021aeb6c120a7c546c04344",
+          "size_bytes": 711494
+        },
+        "tokenizer_config.json": {
+          "sha256": "9f0c2c65a70ea18113ffa2e717103e7210ea826e7acc3442b69b346686b55a48",
+          "size_bytes": 379
+        }
+      },
+      "artifact_manifest_sha256": "acbd3b2d221230f63bbf3b4f9ee971c3a694acb22ea4eba486e15ba70c7e9c40",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "base_model_id": "google/bert_uncased_L-2_H-128_A-2",
+        "base_model_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f",
+        "batch_size": 8,
+        "epochs": 1,
+        "learning_rate": 5e-05,
+        "max_characters": 20000,
+        "max_length": 128,
+        "model_license": "Apache-2.0",
+        "seed": 73,
+        "tokenizer_id": "google/bert_uncased_L-2_H-128_A-2",
+        "tokenizer_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f"
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 10,
+          "runner_up_category": "invoice",
+          "true_category": "credit_note"
+        }
+      ],
+      "model_id": "lightweight_huggingface",
+      "model_version": "v0018",
+      "run_id": "c343cf48-992b-420a-b66c-4d421e06792a",
+      "seed": 73,
+      "training_duration_seconds": 85.40753109700017,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 5.422077300000001,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": null,
+        "parameter_count": 4386952
+      },
+      "artifact_bytes": 18265577,
+      "artifact_files": {
+        "config.json": {
+          "sha256": "5c9835fe1f9c05cf7d2e3556c9848aea94174edbc804d4d5540a1e3352d19074",
+          "size_bytes": 1128
+        },
+        "labels.json": {
+          "sha256": "1a8354ef458c6f805d409540f0722d21692f41c92e59edb07d4d741d9ef10c18",
+          "size_bytes": 168
+        },
+        "model.safetensors": {
+          "sha256": "9fa18e8d4fbf1d7da8f0088476184de5885eadb5099d48a5a29b08fe8359fd16",
+          "size_bytes": 17552408
+        },
+        "tokenizer.json": {
+          "sha256": "79ea220416a57ca8acdf069d71875d5d2ddadef66021aeb6c120a7c546c04344",
+          "size_bytes": 711494
+        },
+        "tokenizer_config.json": {
+          "sha256": "9f0c2c65a70ea18113ffa2e717103e7210ea826e7acc3442b69b346686b55a48",
+          "size_bytes": 379
+        }
+      },
+      "artifact_manifest_sha256": "00cfdb2fa742b2cad9f97ee03a65b515f9f147969a5a7cd8be7b54bfb93238b9",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "base_model_id": "google/bert_uncased_L-2_H-128_A-2",
+        "base_model_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f",
+        "batch_size": 8,
+        "epochs": 1,
+        "learning_rate": 5e-05,
+        "max_characters": 20000,
+        "max_length": 128,
+        "model_license": "Apache-2.0",
+        "seed": 101,
+        "tokenizer_id": "google/bert_uncased_L-2_H-128_A-2",
+        "tokenizer_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f"
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 10,
+          "runner_up_category": "credit_note",
+          "true_category": "invoice"
+        }
+      ],
+      "model_id": "lightweight_huggingface",
+      "model_version": "v0019",
+      "run_id": "3ce68a77-1aaa-4f43-b9a9-5c3865619c13",
+      "seed": 101,
+      "training_duration_seconds": 85.26818505100164,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 6.06357345,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": null,
+        "parameter_count": 4386952
+      },
+      "artifact_bytes": 18265577,
+      "artifact_files": {
+        "config.json": {
+          "sha256": "5c9835fe1f9c05cf7d2e3556c9848aea94174edbc804d4d5540a1e3352d19074",
+          "size_bytes": 1128
+        },
+        "labels.json": {
+          "sha256": "1a8354ef458c6f805d409540f0722d21692f41c92e59edb07d4d741d9ef10c18",
+          "size_bytes": 168
+        },
+        "model.safetensors": {
+          "sha256": "654adc7d7110770cb8c10071401c67f1fd1ded19a13a9c3f35a42fa0c053679c",
+          "size_bytes": 17552408
+        },
+        "tokenizer.json": {
+          "sha256": "79ea220416a57ca8acdf069d71875d5d2ddadef66021aeb6c120a7c546c04344",
+          "size_bytes": 711494
+        },
+        "tokenizer_config.json": {
+          "sha256": "9f0c2c65a70ea18113ffa2e717103e7210ea826e7acc3442b69b346686b55a48",
+          "size_bytes": 379
+        }
+      },
+      "artifact_manifest_sha256": "c0a7a99485f9c1d5f0b6f904b330134c7fbae060e7bf7948f2ee289d7151e6c0",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "base_model_id": "google/bert_uncased_L-2_H-128_A-2",
+        "base_model_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f",
+        "batch_size": 8,
+        "epochs": 1,
+        "learning_rate": 5e-05,
+        "max_characters": 20000,
+        "max_length": 128,
+        "model_license": "Apache-2.0",
+        "seed": 2025,
+        "tokenizer_id": "google/bert_uncased_L-2_H-128_A-2",
+        "tokenizer_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f"
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 10,
+          "runner_up_category": "credit_note",
+          "true_category": "invoice"
+        }
+      ],
+      "model_id": "lightweight_huggingface",
+      "model_version": "v0020",
+      "run_id": "ef41c10a-d114-4a8f-a1df-fb3dd12d11ab",
+      "seed": 2025,
+      "training_duration_seconds": 84.39125038999919,
+      "validation_error_count": 1,
+      "validation_error_pairs": [
+        {
+          "actual": "invoice",
+          "count": 1,
+          "predicted": "shipping_order"
+        }
+      ],
+      "validation_metrics": {
+        "accuracy": 0.9991666666666666,
+        "latency_per_document_ms": 5.801511699999999,
+        "macro_f1": 0.9991666574073045,
+        "precision_macro": 0.9991721854304636,
+        "recall_macro": 0.9991666666666666
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 0,
+        "parameter_count": 0
+      },
+      "artifact_bytes": 211,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "f0bd92e514bf25946a329c4335cdeae1986a6983d46917a4f6aca55ae0c7bd42",
+          "size_bytes": 211
+        }
+      },
+      "artifact_manifest_sha256": "a0218565ef86344a5bb8404a2299f26b4af72aedccc967df922b8e4424688080",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "seed": 17,
+        "strategy": "most_frequent",
+        "tie_break": "lexicographic"
+      },
+      "lowest_margin_correct_case_count": 0,
+      "lowest_margin_correct_case_pairs_top_10": [],
+      "model_id": "majority_class",
+      "model_version": "v0001",
+      "run_id": "b64ed1c6-4294-4c41-926f-d06360d9d129",
+      "seed": 17,
+      "training_duration_seconds": 0.0012514579975686502,
+      "validation_error_count": 1050,
+      "validation_error_pairs": [
+        {
+          "actual": "invoice",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "packing_slip",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "purchase_order",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "quote",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "receipt",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "shipping_order",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "work_order",
+          "count": 150,
+          "predicted": "credit_note"
+        }
+      ],
+      "validation_metrics": {
+        "accuracy": 0.125,
+        "latency_per_document_ms": 0.00601245,
+        "macro_f1": 0.027777777777777776,
+        "precision_macro": 0.015625,
+        "recall_macro": 0.125
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 0,
+        "parameter_count": 0
+      },
+      "artifact_bytes": 211,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "f0bd92e514bf25946a329c4335cdeae1986a6983d46917a4f6aca55ae0c7bd42",
+          "size_bytes": 211
+        }
+      },
+      "artifact_manifest_sha256": "ac75d3d299ffe9262183421898b7fc70b85efc77e4a6013d65988c972e22fb71",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "seed": 42,
+        "strategy": "most_frequent",
+        "tie_break": "lexicographic"
+      },
+      "lowest_margin_correct_case_count": 0,
+      "lowest_margin_correct_case_pairs_top_10": [],
+      "model_id": "majority_class",
+      "model_version": "v0002",
+      "run_id": "fa538da5-4edd-4e14-a9c7-5948630b2a5b",
+      "seed": 42,
+      "training_duration_seconds": 0.001242767000803724,
+      "validation_error_count": 1050,
+      "validation_error_pairs": [
+        {
+          "actual": "invoice",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "packing_slip",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "purchase_order",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "quote",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "receipt",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "shipping_order",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "work_order",
+          "count": 150,
+          "predicted": "credit_note"
+        }
+      ],
+      "validation_metrics": {
+        "accuracy": 0.125,
+        "latency_per_document_ms": 0.006763,
+        "macro_f1": 0.027777777777777776,
+        "precision_macro": 0.015625,
+        "recall_macro": 0.125
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 0,
+        "parameter_count": 0
+      },
+      "artifact_bytes": 211,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "f0bd92e514bf25946a329c4335cdeae1986a6983d46917a4f6aca55ae0c7bd42",
+          "size_bytes": 211
+        }
+      },
+      "artifact_manifest_sha256": "2fda3c6b8e1744531ef5033af51982d6a3936b997f5012c0872c90a64c9bdd51",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "seed": 73,
+        "strategy": "most_frequent",
+        "tie_break": "lexicographic"
+      },
+      "lowest_margin_correct_case_count": 0,
+      "lowest_margin_correct_case_pairs_top_10": [],
+      "model_id": "majority_class",
+      "model_version": "v0003",
+      "run_id": "23d5e3dc-f976-4652-b9c9-9a5a10857148",
+      "seed": 73,
+      "training_duration_seconds": 0.004027071001473814,
+      "validation_error_count": 1050,
+      "validation_error_pairs": [
+        {
+          "actual": "invoice",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "packing_slip",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "purchase_order",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "quote",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "receipt",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "shipping_order",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "work_order",
+          "count": 150,
+          "predicted": "credit_note"
+        }
+      ],
+      "validation_metrics": {
+        "accuracy": 0.125,
+        "latency_per_document_ms": 0.006592499999999999,
+        "macro_f1": 0.027777777777777776,
+        "precision_macro": 0.015625,
+        "recall_macro": 0.125
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 0,
+        "parameter_count": 0
+      },
+      "artifact_bytes": 211,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "f0bd92e514bf25946a329c4335cdeae1986a6983d46917a4f6aca55ae0c7bd42",
+          "size_bytes": 211
+        }
+      },
+      "artifact_manifest_sha256": "95c9896b822ed1dd88e3fbbcce6ecbdc76d6a0d2e155a99e57337ade4756635e",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "seed": 101,
+        "strategy": "most_frequent",
+        "tie_break": "lexicographic"
+      },
+      "lowest_margin_correct_case_count": 0,
+      "lowest_margin_correct_case_pairs_top_10": [],
+      "model_id": "majority_class",
+      "model_version": "v0004",
+      "run_id": "b1ca69ba-7208-486f-a024-7a94a8fcc149",
+      "seed": 101,
+      "training_duration_seconds": 0.0011366799990355503,
+      "validation_error_count": 1050,
+      "validation_error_pairs": [
+        {
+          "actual": "invoice",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "packing_slip",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "purchase_order",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "quote",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "receipt",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "shipping_order",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "work_order",
+          "count": 150,
+          "predicted": "credit_note"
+        }
+      ],
+      "validation_metrics": {
+        "accuracy": 0.125,
+        "latency_per_document_ms": 0.0035570000000000003,
+        "macro_f1": 0.027777777777777776,
+        "precision_macro": 0.015625,
+        "recall_macro": 0.125
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 0,
+        "parameter_count": 0
+      },
+      "artifact_bytes": 211,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "f0bd92e514bf25946a329c4335cdeae1986a6983d46917a4f6aca55ae0c7bd42",
+          "size_bytes": 211
+        }
+      },
+      "artifact_manifest_sha256": "7dda545b1a69f8c4b1a54f3f43aa675196a7235b0c4098c6a310fbbd901b4ff6",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "seed": 2025,
+        "strategy": "most_frequent",
+        "tie_break": "lexicographic"
+      },
+      "lowest_margin_correct_case_count": 0,
+      "lowest_margin_correct_case_pairs_top_10": [],
+      "model_id": "majority_class",
+      "model_version": "v0005",
+      "run_id": "5ed594a0-59bf-48a4-a60a-601e762cc7f2",
+      "seed": 2025,
+      "training_duration_seconds": 0.000970559998677345,
+      "validation_error_count": 1050,
+      "validation_error_pairs": [
+        {
+          "actual": "invoice",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "packing_slip",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "purchase_order",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "quote",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "receipt",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "shipping_order",
+          "count": 150,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "work_order",
+          "count": 150,
+          "predicted": "credit_note"
+        }
+      ],
+      "validation_metrics": {
+        "accuracy": 0.125,
+        "latency_per_document_ms": 0.0036784499999999993,
+        "macro_f1": 0.027777777777777776,
+        "precision_macro": 0.015625,
+        "recall_macro": 0.125
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "artifact_bytes": 2644738,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "fbb6a827b071c41726bedc0467d49dc4b5f6b0452d008c9b4593ed17dbfa8fab",
+          "size_bytes": 2644738
+        }
+      },
+      "artifact_manifest_sha256": "9d111e905c99a8b9ce848da28427bbade13a811c08b0e5bc2c56d4d62ff12d98",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "C": 1.0,
+        "dual": "auto",
+        "loss": "squared_hinge",
+        "max_iter": 5000,
+        "multi_class": "ovr",
+        "penalty": "l2",
+        "random_state": 17,
+        "seed": 17,
+        "tfidf": {
+          "analyzer": "word",
+          "lowercase": true,
+          "max_df": 1.0,
+          "max_features": 50000,
+          "min_df": 1,
+          "ngram_range": [
+            1,
+            2
+          ],
+          "norm": "l2",
+          "smooth_idf": true,
+          "strip_accents": "unicode",
+          "sublinear_tf": true,
+          "use_idf": true
+        }
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 5,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "receipt",
+          "true_category": "purchase_order"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "purchase_order",
+          "true_category": "receipt"
+        }
+      ],
+      "model_id": "tfidf_linear_svm",
+      "model_version": "v0011",
+      "run_id": "94fc7539-271b-46b0-9d89-5ff2d76b7495",
+      "seed": 17,
+      "training_duration_seconds": 3.0188323260008474,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 3.5028340499999997,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "artifact_bytes": 2645129,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "7353e9488c89fffcfe6e59474c5425cc4a3e1eb149c5e9becb1673385fb911d6",
+          "size_bytes": 2645129
+        }
+      },
+      "artifact_manifest_sha256": "fbeb639bbcd5a18afa41e950f49b4657f54ae37d7d6cba70708fdd9a00ec4571",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "C": 1.0,
+        "dual": "auto",
+        "loss": "squared_hinge",
+        "max_iter": 5000,
+        "multi_class": "ovr",
+        "penalty": "l2",
+        "random_state": 42,
+        "seed": 42,
+        "tfidf": {
+          "analyzer": "word",
+          "lowercase": true,
+          "max_df": 1.0,
+          "max_features": 50000,
+          "min_df": 1,
+          "ngram_range": [
+            1,
+            2
+          ],
+          "norm": "l2",
+          "smooth_idf": true,
+          "strip_accents": "unicode",
+          "sublinear_tf": true,
+          "use_idf": true
+        }
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 5,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "receipt",
+          "true_category": "purchase_order"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "purchase_order",
+          "true_category": "receipt"
+        }
+      ],
+      "model_id": "tfidf_linear_svm",
+      "model_version": "v0012",
+      "run_id": "37185799-f56f-4f9d-9b6f-2beb5e68e025",
+      "seed": 42,
+      "training_duration_seconds": 3.034554786998342,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 3.7287311999999995,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "artifact_bytes": 2641959,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "0bb7b25061cdf7da908ecc167331004b94049970d5a366bf5e40abd548e5117f",
+          "size_bytes": 2641959
+        }
+      },
+      "artifact_manifest_sha256": "264dad2b0780c5f0a5f30332fdb3465edf47fa89c398e6720d89d50cd5767632",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "C": 1.0,
+        "dual": "auto",
+        "loss": "squared_hinge",
+        "max_iter": 5000,
+        "multi_class": "ovr",
+        "penalty": "l2",
+        "random_state": 73,
+        "seed": 73,
+        "tfidf": {
+          "analyzer": "word",
+          "lowercase": true,
+          "max_df": 1.0,
+          "max_features": 50000,
+          "min_df": 1,
+          "ngram_range": [
+            1,
+            2
+          ],
+          "norm": "l2",
+          "smooth_idf": true,
+          "strip_accents": "unicode",
+          "sublinear_tf": true,
+          "use_idf": true
+        }
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 5,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "receipt",
+          "true_category": "purchase_order"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "purchase_order",
+          "true_category": "receipt"
+        }
+      ],
+      "model_id": "tfidf_linear_svm",
+      "model_version": "v0013",
+      "run_id": "74bbd2a9-cea7-4898-99c1-ce59d532a8e7",
+      "seed": 73,
+      "training_duration_seconds": 2.9793226330002653,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 3.1705977499999998,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "artifact_bytes": 2642416,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "bb4a477dcc386b0695d028b5510b5fb51a691dc8f3d4c72d2fb7653b13971766",
+          "size_bytes": 2642416
+        }
+      },
+      "artifact_manifest_sha256": "5e560bfdefac8f1804be1fa768714b2231e3edccc8e018e69856053b9d0da79e",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "C": 1.0,
+        "dual": "auto",
+        "loss": "squared_hinge",
+        "max_iter": 5000,
+        "multi_class": "ovr",
+        "penalty": "l2",
+        "random_state": 101,
+        "seed": 101,
+        "tfidf": {
+          "analyzer": "word",
+          "lowercase": true,
+          "max_df": 1.0,
+          "max_features": 50000,
+          "min_df": 1,
+          "ngram_range": [
+            1,
+            2
+          ],
+          "norm": "l2",
+          "smooth_idf": true,
+          "strip_accents": "unicode",
+          "sublinear_tf": true,
+          "use_idf": true
+        }
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 5,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "receipt",
+          "true_category": "purchase_order"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "purchase_order",
+          "true_category": "receipt"
+        }
+      ],
+      "model_id": "tfidf_linear_svm",
+      "model_version": "v0014",
+      "run_id": "116e7b98-2c69-4070-a6cc-3b9a69ce24e8",
+      "seed": 101,
+      "training_duration_seconds": 3.3317607380013214,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 3.498508799999999,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "artifact_bytes": 2643067,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "1a182c0f94830387d5ebafd7e0ce56cd5871e84376661d06090318b4b0a71e08",
+          "size_bytes": 2643067
+        }
+      },
+      "artifact_manifest_sha256": "d3b57e06ad842236a8e184952d0562ba6fe834d8b572409f98acf68a9049bae1",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "C": 1.0,
+        "dual": "auto",
+        "loss": "squared_hinge",
+        "max_iter": 5000,
+        "multi_class": "ovr",
+        "penalty": "l2",
+        "random_state": 2025,
+        "seed": 2025,
+        "tfidf": {
+          "analyzer": "word",
+          "lowercase": true,
+          "max_df": 1.0,
+          "max_features": 50000,
+          "min_df": 1,
+          "ngram_range": [
+            1,
+            2
+          ],
+          "norm": "l2",
+          "smooth_idf": true,
+          "strip_accents": "unicode",
+          "sublinear_tf": true,
+          "use_idf": true
+        }
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 5,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "receipt",
+          "true_category": "purchase_order"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "purchase_order",
+          "true_category": "receipt"
+        }
+      ],
+      "model_id": "tfidf_linear_svm",
+      "model_version": "v0015",
+      "run_id": "a81ba79d-eaea-4b2a-aac8-c5f837afd048",
+      "seed": 2025,
+      "training_duration_seconds": 3.071769785001379,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 3.11233505,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "artifact_bytes": 3385720,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "b17166fd7b2095e1209d7e3f1bc5fd95adfa34eb41cb3366cc990d2fc37849eb",
+          "size_bytes": 3385720
+        }
+      },
+      "artifact_manifest_sha256": "317888a7e9875dde0c88be2af1fbea588550fc284fdcab32f4e266d85a4669b4",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "C": 1.0,
+        "alpha": 1.0,
+        "max_iter": 1000,
+        "random_state": 17,
+        "seed": 17,
+        "solver": "lbfgs",
+        "tfidf": {
+          "analyzer": "word",
+          "lowercase": true,
+          "max_df": 1.0,
+          "max_features": 50000,
+          "min_df": 1,
+          "ngram_range": [
+            1,
+            2
+          ],
+          "norm": "l2",
+          "smooth_idf": true,
+          "strip_accents": "unicode",
+          "sublinear_tf": true,
+          "use_idf": true
+        }
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 6,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "purchase_order"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        }
+      ],
+      "model_id": "tfidf_logistic_regression",
+      "model_version": "v0006",
+      "run_id": "93cf7b97-3d27-4560-a778-a03255a6997d",
+      "seed": 17,
+      "training_duration_seconds": 6.3406371799974295,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 4.097855199999999,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "artifact_bytes": 3385720,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "aed24fd9d38d8030913999173f3e805b896b735d1b4d9fc9cdcd2f15be16b99b",
+          "size_bytes": 3385720
+        }
+      },
+      "artifact_manifest_sha256": "bac67207e75b99f6aa502e128b95d70776af982c876807b2a2d4fef9cf77ce9b",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "C": 1.0,
+        "alpha": 1.0,
+        "max_iter": 1000,
+        "random_state": 42,
+        "seed": 42,
+        "solver": "lbfgs",
+        "tfidf": {
+          "analyzer": "word",
+          "lowercase": true,
+          "max_df": 1.0,
+          "max_features": 50000,
+          "min_df": 1,
+          "ngram_range": [
+            1,
+            2
+          ],
+          "norm": "l2",
+          "smooth_idf": true,
+          "strip_accents": "unicode",
+          "sublinear_tf": true,
+          "use_idf": true
+        }
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 6,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "purchase_order"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        }
+      ],
+      "model_id": "tfidf_logistic_regression",
+      "model_version": "v0007",
+      "run_id": "1e82928e-2c6c-4c4a-b276-15c2028de01a",
+      "seed": 42,
+      "training_duration_seconds": 6.535716664002393,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 3.0437385499999996,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "artifact_bytes": 3385720,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "e86100ebd304518d63c4870cb151a5aba5f27ce06703f8e0ebb1e0224af89e89",
+          "size_bytes": 3385720
+        }
+      },
+      "artifact_manifest_sha256": "19863fa33bf7ea0aaf5a1d5d18d4688a8333da66823b2c0cc8a3757f48584b08",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "C": 1.0,
+        "alpha": 1.0,
+        "max_iter": 1000,
+        "random_state": 73,
+        "seed": 73,
+        "solver": "lbfgs",
+        "tfidf": {
+          "analyzer": "word",
+          "lowercase": true,
+          "max_df": 1.0,
+          "max_features": 50000,
+          "min_df": 1,
+          "ngram_range": [
+            1,
+            2
+          ],
+          "norm": "l2",
+          "smooth_idf": true,
+          "strip_accents": "unicode",
+          "sublinear_tf": true,
+          "use_idf": true
+        }
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 6,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "purchase_order"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        }
+      ],
+      "model_id": "tfidf_logistic_regression",
+      "model_version": "v0008",
+      "run_id": "e3223588-004a-4e4f-b6ba-1aba6873e978",
+      "seed": 73,
+      "training_duration_seconds": 5.304329790000338,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 4.3061979999999975,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "artifact_bytes": 3385720,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "4d80bfe8e0228463583b77b345f3b66eadd0384401c52b57929f81b8fc5df0c2",
+          "size_bytes": 3385720
+        }
+      },
+      "artifact_manifest_sha256": "7e84d256c82fda8da7ec7a1de8dd75d90f762e5ff1e0f0fa6fc8efddba78b9fc",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "C": 1.0,
+        "alpha": 1.0,
+        "max_iter": 1000,
+        "random_state": 101,
+        "seed": 101,
+        "solver": "lbfgs",
+        "tfidf": {
+          "analyzer": "word",
+          "lowercase": true,
+          "max_df": 1.0,
+          "max_features": 50000,
+          "min_df": 1,
+          "ngram_range": [
+            1,
+            2
+          ],
+          "norm": "l2",
+          "smooth_idf": true,
+          "strip_accents": "unicode",
+          "sublinear_tf": true,
+          "use_idf": true
+        }
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 6,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "purchase_order"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        }
+      ],
+      "model_id": "tfidf_logistic_regression",
+      "model_version": "v0009",
+      "run_id": "48cb32bf-6682-4bd7-9d35-3ca61c683d1e",
+      "seed": 101,
+      "training_duration_seconds": 5.641977482002403,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 3.226857399999999,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    },
+    {
+      "architecture": {
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "artifact_bytes": 3385723,
+      "artifact_files": {
+        "model.joblib": {
+          "sha256": "d03eab9fe61e2f03e10edab88123d1b61543a9fa2516fb4420e09fd1107b1c1a",
+          "size_bytes": 3385723
+        }
+      },
+      "artifact_manifest_sha256": "de447e5c188ccc6c639f0547e1ec542e601a3eebaa1e9a1617445c046b5cdd2a",
+      "artifact_verified": true,
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "hyperparameters": {
+        "C": 1.0,
+        "alpha": 1.0,
+        "max_iter": 1000,
+        "random_state": 2025,
+        "seed": 2025,
+        "solver": "lbfgs",
+        "tfidf": {
+          "analyzer": "word",
+          "lowercase": true,
+          "max_df": 1.0,
+          "max_features": 50000,
+          "min_df": 1,
+          "ngram_range": [
+            1,
+            2
+          ],
+          "norm": "l2",
+          "smooth_idf": true,
+          "strip_accents": "unicode",
+          "sublinear_tf": true,
+          "use_idf": true
+        }
+      },
+      "lowest_margin_correct_case_count": 10,
+      "lowest_margin_correct_case_pairs_top_10": [
+        {
+          "run_instance_count": 6,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "purchase_order"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 1,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        }
+      ],
+      "model_id": "tfidf_logistic_regression",
+      "model_version": "v0010",
+      "run_id": "ba4788bd-a379-4345-ad72-dbe9483c5ccc",
+      "seed": 2025,
+      "training_duration_seconds": 5.547995597997215,
+      "validation_error_count": 0,
+      "validation_error_pairs": [],
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "latency_per_document_ms": 4.81237865,
+        "macro_f1": 1.0,
+        "precision_macro": 1.0,
+        "recall_macro": 1.0
+      }
+    }
+  ],
+  "schema_version": 1,
+  "score_semantics": {
+    "lightweight_huggingface": "softmax outputs; no post-training calibration",
+    "majority_class": "empirical class frequencies",
+    "tfidf_linear_svm": "softmax-normalized decision scores; not calibrated probabilities",
+    "tfidf_logistic_regression": "predict_proba outputs; no additional calibration"
+  },
+  "selection": {
+    "campaign_evidence_sha256": "ca9f7158c1656d314b4a4ab47228885db1d90d6bf186176d118538b83ffa597c",
+    "configuration_fingerprint": "e3ce52775e1ff045feee24fadfa1741eeabef60b8e43284e33abb7c570f79a86",
+    "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+    "model_id": "tfidf_linear_svm",
+    "model_version": "v0015",
+    "run_id": "a81ba79d-eaea-4b2a-aac8-c5f837afd048",
+    "selection_policy": {
+      "effective_tie_delta": 0.01,
+      "primary_metric": "macro_f1",
+      "tie_break": "lower mean validation CPU p95 latency, then model_id"
+    }
+  },
+  "software_versions": {
+    "PyYAML": "6.0.4",
+    "datasets": "5.2.0",
+    "numpy": "2.5.5",
+    "python": "3.12.15",
+    "scikit-learn": "1.10.0",
+    "torch": "2.9.1+cpu",
+    "transformers": "5.27.0"
+  },
+  "source_code_commit": "6deea2b8485e3e390dc8c6f6d988ac309f353d2d",
+  "summaries": {
+    "lightweight_huggingface": {
+      "challenging_case_definition": "10 lowest top1-top2 score margins among correct validation predictions per seed; repeated documents across seeds count as separate run instances; no IDs/text retained",
+      "complexity": {
+        "artifact_bytes_max": 18265577,
+        "artifact_bytes_mean": 18265577,
+        "artifact_bytes_min": 18265577,
+        "feature_count": null,
+        "parameter_count": 4386952
+      },
+      "lowest_margin_correct_case_pair_counts": [
+        {
+          "run_instance_count": 38,
+          "runner_up_category": "credit_note",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 10,
+          "runner_up_category": "invoice",
+          "true_category": "credit_note"
+        },
+        {
+          "run_instance_count": 2,
+          "runner_up_category": "invoice",
+          "true_category": "shipping_order"
+        }
+      ],
+      "metrics": {
+        "accuracy": {
+          "mean": 0.9994999999999999,
+          "std": 0.000456435464587649
+        },
+        "latency_per_document_ms": {
+          "mean": 5.86988139,
+          "std": 0.3215072055368243
+        },
+        "macro_f1": {
+          "mean": 0.9994999944443828,
+          "std": 0.0004564405361491551
+        },
+        "precision_macro": {
+          "mean": 0.9995033112582782,
+          "std": 0.00045341271316651536
+        },
+        "recall_macro": {
+          "mean": 0.9994999999999999,
+          "std": 0.000456435464587649
+        }
+      },
+      "run_count": 5,
+      "training_duration_seconds": {
+        "mean": 87.38533090380005,
+        "std": 3.5325680026599198,
+        "total": 436.9266545190003
+      },
+      "validation_error_count_across_runs": 3,
+      "validation_error_pairs_across_runs": [
+        {
+          "actual": "invoice",
+          "count": 1,
+          "predicted": "shipping_order"
+        },
+        {
+          "actual": "shipping_order",
+          "count": 1,
+          "predicted": "packing_slip"
+        },
+        {
+          "actual": "shipping_order",
+          "count": 1,
+          "predicted": "work_order"
+        }
+      ]
+    },
+    "majority_class": {
+      "challenging_case_definition": "10 lowest top1-top2 score margins among correct validation predictions per seed; repeated documents across seeds count as separate run instances; no IDs/text retained",
+      "complexity": {
+        "artifact_bytes_max": 211,
+        "artifact_bytes_mean": 211,
+        "artifact_bytes_min": 211,
+        "feature_count": 0,
+        "parameter_count": 0
+      },
+      "lowest_margin_correct_case_pair_counts": [],
+      "metrics": {
+        "accuracy": {
+          "mean": 0.125,
+          "std": 0.0
+        },
+        "latency_per_document_ms": {
+          "mean": 0.0053206799999999995,
+          "std": 0.001579861176100609
+        },
+        "macro_f1": {
+          "mean": 0.027777777777777776,
+          "std": 0.0
+        },
+        "precision_macro": {
+          "mean": 0.015625,
+          "std": 0.0
+        },
+        "recall_macro": {
+          "mean": 0.125,
+          "std": 0.0
+        }
+      },
+      "run_count": 5,
+      "training_duration_seconds": {
+        "mean": 0.0017257071995118167,
+        "std": 0.0012914738893878158,
+        "total": 0.008628535997559084
+      },
+      "validation_error_count_across_runs": 5250,
+      "validation_error_pairs_across_runs": [
+        {
+          "actual": "invoice",
+          "count": 750,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "packing_slip",
+          "count": 750,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "purchase_order",
+          "count": 750,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "quote",
+          "count": 750,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "receipt",
+          "count": 750,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "shipping_order",
+          "count": 750,
+          "predicted": "credit_note"
+        },
+        {
+          "actual": "work_order",
+          "count": 750,
+          "predicted": "credit_note"
+        }
+      ]
+    },
+    "tfidf_linear_svm": {
+      "challenging_case_definition": "10 lowest top1-top2 score margins among correct validation predictions per seed; repeated documents across seeds count as separate run instances; no IDs/text retained",
+      "complexity": {
+        "artifact_bytes_max": 2645129,
+        "artifact_bytes_mean": 2643461.8,
+        "artifact_bytes_min": 2641959,
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "lowest_margin_correct_case_pair_counts": [
+        {
+          "run_instance_count": 25,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 10,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 5,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        },
+        {
+          "run_instance_count": 5,
+          "runner_up_category": "receipt",
+          "true_category": "purchase_order"
+        },
+        {
+          "run_instance_count": 5,
+          "runner_up_category": "purchase_order",
+          "true_category": "receipt"
+        }
+      ],
+      "metrics": {
+        "accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "latency_per_document_ms": {
+          "mean": 3.4026013699999997,
+          "std": 0.25675168329753095
+        },
+        "macro_f1": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "precision_macro": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "recall_macro": {
+          "mean": 1.0,
+          "std": 0.0
+        }
+      },
+      "run_count": 5,
+      "training_duration_seconds": {
+        "mean": 3.087248053800431,
+        "std": 0.1406513581268021,
+        "total": 15.436240269002155
+      },
+      "validation_error_count_across_runs": 0,
+      "validation_error_pairs_across_runs": []
+    },
+    "tfidf_logistic_regression": {
+      "challenging_case_definition": "10 lowest top1-top2 score margins among correct validation predictions per seed; repeated documents across seeds count as separate run instances; no IDs/text retained",
+      "complexity": {
+        "artifact_bytes_max": 3385723,
+        "artifact_bytes_mean": 3385720.6,
+        "artifact_bytes_min": 3385720,
+        "feature_count": 50000,
+        "parameter_count": 400008
+      },
+      "lowest_margin_correct_case_pair_counts": [
+        {
+          "run_instance_count": 30,
+          "runner_up_category": "quote",
+          "true_category": "invoice"
+        },
+        {
+          "run_instance_count": 10,
+          "runner_up_category": "invoice",
+          "true_category": "quote"
+        },
+        {
+          "run_instance_count": 5,
+          "runner_up_category": "invoice",
+          "true_category": "receipt"
+        },
+        {
+          "run_instance_count": 5,
+          "runner_up_category": "invoice",
+          "true_category": "purchase_order"
+        }
+      ],
+      "metrics": {
+        "accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "latency_per_document_ms": {
+          "mean": 3.8974055599999993,
+          "std": 0.7454611444339598
+        },
+        "macro_f1": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "precision_macro": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "recall_macro": {
+          "mean": 1.0,
+          "std": 0.0
+        }
+      },
+      "run_count": 5,
+      "training_duration_seconds": {
+        "mean": 5.874131342799956,
+        "std": 0.5339139870016405,
+        "total": 29.37065671399978
+      },
+      "validation_error_count_across_runs": 0,
+      "validation_error_pairs_across_runs": []
+    }
+  }
+}

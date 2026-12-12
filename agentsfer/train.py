@@ -519,9 +519,21 @@ def _load_training_data(config: AppConfig) -> TrainingData:
             "agentsfer.data must expose load_training_data(config, sampling_seed) -> TrainingData"
         )
     data = loader(config, config.project.random_seed)
-    if not isinstance(data, TrainingData):
-        raise TrainingIntegrationError("agentsfer.data loader must return TrainingData")
-    return data
+    if isinstance(data, TrainingData):
+        return data
+    # ``python -m agentsfer.train`` loads this module once as ``__main__`` and
+    # a data adapter importing ``agentsfer.train.TrainingData`` can therefore
+    # construct an equivalent class from a second module instance. Normalize
+    # that API-compatible result through this module's validated contract.
+    try:
+        return TrainingData(
+            train=data.train,
+            validation=data.validation,
+            load_test=data.load_test,
+            dataset_fingerprint=data.dataset_fingerprint,
+        )
+    except (AttributeError, TypeError, TrainingIntegrationError) as exc:
+        raise TrainingIntegrationError("agentsfer.data loader must return TrainingData") from exc
 
 
 def main(argv: Sequence[str] | None = None) -> int:

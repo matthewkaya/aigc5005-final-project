@@ -8,6 +8,7 @@ import json
 import random
 import shutil
 import sys
+import types
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -55,6 +56,31 @@ def _split(name: DataSplit, label_to_issuer: dict[str, str], *, bad_label: str |
             )
         )
     return DatasetSplit(name, tuple(records))
+
+
+def test_training_data_loader_normalizes_duplicate_module_contract(monkeypatch):
+    """The documented ``python -m`` entry point may load TrainingData twice."""
+    from agentsfer import train as train_module
+
+    config = load_config(env={})
+    train_rows = _split(DataSplit.TRAIN, {"invoice": "train-issuer"})
+    validation_rows = _split(DataSplit.VALIDATION, {"invoice": "validation-issuer"})
+    foreign_type_data = types.SimpleNamespace(
+        train=train_rows,
+        validation=validation_rows,
+        load_test=lambda: pytest.fail("training loader must not access held-out data"),
+        dataset_fingerprint="sha256:duplicate-module-fixture",
+    )
+    data_module = types.ModuleType("agentsfer.data")
+    data_module.load_training_data = lambda _config, _seed: foreign_type_data
+    monkeypatch.setitem(sys.modules, "agentsfer.data", data_module)
+
+    result = train_module._load_training_data(config)
+
+    assert type(result) is TrainingData
+    assert result.train is train_rows
+    assert result.validation is validation_rows
+    assert result.dataset_fingerprint == "sha256:duplicate-module-fixture"
 
 
 class FixtureClassifier:

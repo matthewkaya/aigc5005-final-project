@@ -1,0 +1,44 @@
+{
+  "campaign_id": "phase25-model-training-01",
+  "configuration_fingerprint": "e3ce52775e1ff045feee24fadfa1741eeabef60b8e43284e33abb7c570f79a86",
+  "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+  "dataset_revision": "0e9f5198e7e09f858834e544f96ec12436fdbb5e",
+  "ended_at_utc": "2026-12-12T20:12:59.021992Z",
+  "external_model_revision": null,
+  "failure_type": null,
+  "final_test_metrics": null,
+  "hyperparameters": {
+    "seed": 42,
+    "strategy": "most_frequent",
+    "tie_break": "lexicographic"
+  },
+  "library_versions": {
+    "PyYAML": "6.0.4",
+    "datasets": "5.2.0",
+    "numpy": "2.5.5",
+    "python": "3.12.15",
+    "scikit-learn": "1.10.0",
+    "torch": "2.9.1+cpu",
+    "transformers": "5.27.0"
+  },
+  "model_name": "majority_class",
+  "random_seed": 42,
+  "registered_model_version": "v0002",
+  "run_id": "fa538da5-4edd-4e14-a9c7-5948630b2a5b",
+  "started_at_utc": "2026-12-12T20:12:58.927879Z",
+  "status": "succeeded",
+  "training_duration_seconds": 0.001242767000803724,
+  "training_metrics": {
+    "accuracy": 0.125,
+    "macro_f1": 0.027777777777777776,
+    "precision_macro": 0.015625,
+    "recall_macro": 0.125
+  },
+  "validation_metrics": {
+    "accuracy": 0.125,
+    "latency_per_document_ms": 0.006763,
+    "macro_f1": 0.027777777777777776,
+    "precision_macro": 0.015625,
+    "recall_macro": 0.125
+  }
+}
