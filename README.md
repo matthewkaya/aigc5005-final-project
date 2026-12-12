@@ -16,12 +16,14 @@ agentsfer/
     contracts.py
     models/
         __init__.py
+        pretrained.py
+    predictor.py
 configs/
     base.yaml
 tests/
 registry/       # versioned model artifacts, metadata, and model cards
 reports/        # tracked reports and aggregate results; no raw documents
-app.py          # public Hugging Face Space entry point (planned)
+app.py          # Gradio entry point; loads the selected registry version
 ```
 
 ## Environment
@@ -40,6 +42,13 @@ pytest
 ruff check .
 ```
 
+For validation-only development, run the local quality checks above. The test
+suite uses synthetic records and injected adapters, so it does not download
+datasets, train project models, read held-out test data, or call paid services.
+The training command (`python -m agentsfer.train`) is not a validation-only
+command: it loads the configured training data and adapters and runs final
+evaluation on the reserved test split. Do not use it during development or CI.
+
 Runtime Python packages are pinned in `requirements.txt`; development tools are pinned in `requirements-dev.txt`. `environment.yml` pins Python and pip from conda-forge. PyTorch is pinned to the official CPU wheel index so the environment does not install CUDA dependencies.
 
 The pinned Python 3.12 wheel metadata was checked for Linux x86_64 and aarch64 (glibc 2.28+), Windows x86_64, and macOS arm64 12+. On Linux and Windows the requirement selects `torch==2.9.1+cpu`; macOS arm64 selects the standard PyPI `torch==2.9.1` wheel and must use CPU inference. PyPI/PyTorch wheel listings support those combinations, but cross-platform installations were not run; only the project's Python 3.12.15 Linux x86_64 Conda environment has been validated. macOS Intel, Windows ARM64, older Linux glibc, and other Python versions are unsupported/unverified.
@@ -50,7 +59,7 @@ The pinned Python 3.12 wheel metadata was checked for Linux x86_64 and aarch64 (
 
 `agentsfer.tracking.ExperimentTracker` stores one JSON record per run and refreshes `reports/results.csv`. It records aggregate training/validation metrics, run state, timing, seeds, and data/config fingerprints; it rejects sensitive metadata keys and text-like values and stores only exception types for failures. Test metrics require an explicit final-selection flag. Run identifiers and metadata exclude document text, personal information, credentials, and other user-derived payloads.
 
-`agentsfer.registry.VersionedModelRegistry` writes immutable sequential versions under `registry/` as `v0001`, `v0002`, and so on. Classical single-file artifacts and multi-file Hugging Face bundles are supported. Every bundle has JSON metadata and a SHA-256 manifest; `load_verified(version, deserializer)` verifies every file before invoking the deserializer. Model loads require explicit version selection. The default 90 MiB limit applies to local Git-tracked bundles, leaving headroom below GitHub's per-file limit; this is suitable for the planned classical artifacts but may exclude larger local models. Large Hugging Face models use `register_external_huggingface()` with an immutable Hub commit and expected per-file SHA-256/size metadata; `load_external_verified()` verifies resolved bytes before deserialization. Registry storage is enabled in `configs/base.yaml`, and `.gitignore` permits supported model artifact extensions under `registry/`. Registered artifacts are reviewed before Git tracking.
+`agentsfer.registry.VersionedModelRegistry` writes immutable sequential versions under `registry/` as `v0001`, `v0002`, and so on. Classical single-file artifacts and multi-file Hugging Face bundles are supported. Every bundle has JSON metadata and a SHA-256 manifest; `load_verified(version, deserializer)` verifies every file before invoking the deserializer. The version directory is marked read-only after it is renamed into place, because macOS refuses to rename a directory that is already read-only. Model loads require explicit version selection. The default 90 MiB limit applies to local Git-tracked bundles, leaving headroom below GitHub's per-file limit; this is suitable for the planned classical artifacts but may exclude larger local models. Large Hugging Face models use `register_external_huggingface()` with an immutable Hub commit and expected per-file SHA-256/size metadata; `load_external_verified()` verifies resolved bytes before deserialization. Registry storage is enabled in `configs/base.yaml`, and `.gitignore` permits supported model artifact extensions under `registry/`. Registered artifacts are reviewed before Git tracking.
 
 `agentsfer.card.ModelCardGenerator` creates `registry/model_cards/vNNNN.md` from checksum-verified registry metadata and the matching successful JSON experiment record. Cards include intended use, model, data, results, and limits; absent results are labeled “Not recorded.” Existing cards are never replaced, and the versioned registry files remain unchanged.
 
@@ -79,3 +88,15 @@ The primary metric is Macro F1. Validation Macro F1 ≥0.85 is a proposed feasib
 ## Public demo
 
 The planned deployment is a public Hugging Face Gradio Space with local CPU inference. Its repository configuration includes `sdk: gradio`, `sdk_version: 6.33.0`, `python_version: "3.12"`, and `app_file: app.py`; the target hardware is CPU Basic and any Hub model is pinned to an immutable revision. The app policy excludes persistence and logging of submitted text and includes a warning against confidential uploads. Dependencies must remain compatible with the CPU build. Hugging Face currently lists CPU Basic at no hourly compute charge but requires an eligible paid plan to create a new Gradio/Docker Space; account eligibility remains unverified. No Space or deployment has been created.
+
+## Pretrained model and local app
+
+Stebin George owns `agentsfer/models/pretrained.py`, `agentsfer/predictor.py`, and `app.py`. The `lightweight_huggingface` candidate fine-tunes `google/bert_uncased_L-2_H-128_A-2` at commit `30b0a37ccaaa32f332884b96992754e246e48c5f`. The tokenizer uses the same commit. The checkpoint is Apache-2.0 and small enough for a local `huggingface` registry bundle. A new eight-way classification head is trained on CPU for one epoch, with learning rate `5e-5`, batch size 8, and a 128-token limit. Those settings are recorded with each run. They are not a measured validation result, and the held-out test split is not used here.
+
+`app.py` loads only the version in `AGENTSFER_MODEL_VERSION`. It does not substitute another version. `AGENTSFER_REGISTRY_DIRECTORY` selects the registry root. The page warns against confidential documents, and submitted text is neither logged nor stored. A missing version, a failed integrity check, an empty document, and an over-long document return a short message.
+
+```bash
+AGENTSFER_MODEL_VERSION=v0001 AGENTSFER_REGISTRY_DIRECTORY=registry python app.py
+```
+
+No trained project model is registered yet, and no public Space has been created. Fixture tests are not evidence of validation performance.

@@ -225,8 +225,9 @@ class VersionedModelRegistry:
                 raise RegistryError(f"Refusing to overwrite existing model version {version}")
             for item in temp_dir.rglob("*"):
                 item.chmod(0o444 if item.is_file() else 0o555)
-            temp_dir.chmod(0o555)
+            # macOS refuses to rename a directory that is already read-only.
             os.rename(temp_dir, destination)
+            destination.chmod(0o555)
             temp_dir = None
             return version
         finally:
@@ -360,8 +361,9 @@ class VersionedModelRegistry:
                 raise RegistryError(f"Refusing to overwrite existing model version {version}")
             for item in temp_dir.rglob("*"):
                 item.chmod(0o444 if item.is_file() else 0o555)
-            temp_dir.chmod(0o555)
+            # macOS refuses to rename a directory that is already read-only.
             os.rename(temp_dir, destination)
+            destination.chmod(0o555)
             temp_dir = None
             return version
         finally:
