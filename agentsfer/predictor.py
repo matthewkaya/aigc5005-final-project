@@ -100,7 +100,7 @@ class Predictor:
         """Format a prediction without repeating the submitted document."""
 
         prediction = self.predict(text)
-        lines = [f"Suggested label: {prediction.label}", "Class probabilities:"]
+        lines = [f"Suggested label: {prediction.label}", "Class scores:"]
         for label in self.model.classes:
             lines.append(f"{label}: {prediction.scores[label]:.3f}")
         lines.append(

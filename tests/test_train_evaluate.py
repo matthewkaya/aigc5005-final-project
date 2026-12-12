@@ -1330,7 +1330,7 @@ def test_classical_adapter_runs_through_registry_predictor_and_app(tmp_path: Pat
     rendered = classify("invoice distinctword1 transaction record", predictor)
 
     assert prediction.label == "invoice"
-    assert rendered.startswith("Suggested label: invoice\nClass probabilities:\n")
+    assert rendered.startswith("Suggested label: invoice\nClass scores:\n")
     assert "A person should review this suggestion." in rendered
 
 

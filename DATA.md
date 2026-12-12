@@ -245,6 +245,8 @@ All twelve development quality checks passed.
 
 The results apply to the sampled 7,200-document development subset and do not establish the absence of every possible leakage mechanism across the entire source corpus.
 
+The lazy final-evaluation loader also checks the acquired test subset against the development partitions before returning it to evaluation: issuer overlap, document ID overlap, and normalized exact-text overlap are rejected. The text check hashes NFKC-normalized, case-folded text with whitespace collapsed; error messages report overlap counts rather than document text. This is implemented protection, not a completed held-out quality result: the test subset remains unacquired, so no test overlap outcome is claimed here.
+
 ### Issuer and source separation
 
 | Measurement | Observed result |

@@ -1,10 +1,10 @@
 # Agentsfer Business Document Classification: technical report
 
-> **Status:** The development dataset and classical model implementations are complete. Fifteen validation-only classical runs, a title-masked ablation, and confidence analysis have been recorded. Pretrained model training, final held-out evaluation, team review of error findings, and deployment remain pending.
+> **Status:** The foundation, data pipeline, classical and pretrained adapters, registry/tracking integration, predictor, and Gradio application are implemented. Development acquisition and quality assessment are complete. Fifteen classical validation runs, a title-masked ablation, and confidence/challenging-correct-case analysis are reported. Run-level classical evidence remains outside the repository and has not been integrated into the unified campaign tracker. Pretrained project experiments, a unified validation campaign and frozen selection, production model registration, CPU benchmarking, final held-out evaluation, and deployment remain pending.
 
 ## Summary
 
-**Pending experimental results.** The completed summary will cover the business problem, pinned data subset, compared models, validation and final test results, CPU latency, and feasibility verdict. The verdict is pending measured results; the allowed outcomes are **feasible**, **feasible with conditions**, and **not feasible as stated**.
+This capstone feasibility prototype classifies extracted English business-document text into eight categories and suggests a label for human review. It is one proposed component of Agentsfer's AI Second Brain, not a complete routing product. The dataset is synthetic. Reported classical validation results are unusually high and remain subject to source/template similarity and synthetic-generation limitations. There is not yet a unified project selection, a final held-out result, or a measured CPU latency result, so no feasibility verdict is assigned.
 
 ## Problem and capstone link
 
@@ -14,58 +14,71 @@ The repository implements a proposed Agentsfer ingestion capability: extracted t
 
 ## Data availability and quality
 
-See [DATA.md](DATA.md) for the data card. The pinned revision is `0e9f5198e7e09f858834e544f96ec12436fdbb5e`; the Hub declares Apache-2.0 for generated documents and lists separate source-database licenses. Pinned metadata reports 255,840 train, 46,424 validation, and 46,268 test rows across the eight chosen category configurations before English filtering. These are configuration-view counts, not unique corpus counts to add to `all`.
+See [DATA.md](DATA.md) for the data card, detailed quality assessments, and source citations. The selected dataset is `AyoubChLin/Company-document-dataset-v2`, pinned to revision `0e9f5198e7e09f858834e544f96ec12436fdbb5e`. The Hub declares Apache-2.0 for generated documents; source databases have separate licenses whose redistribution obligations remain under review. Pinned metadata reports 255,840 train, 46,424 validation, and 46,268 test rows across selected category configuration views before English filtering. These are configuration-view counts, not unique corpus counts to add to `all`.
 
-The verified development subset contains 6,000 training and 1,200 validation records, with 750 and 150 examples per category respectively. All development quotas and twelve documented data-quality checks passed. The development fingerprint is `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84`. Held-out test data remains unacquired and reserved for the single final evaluation after selection. Development overlap and source/template assessments have documented limits; they do not establish independence across the full source corpus. The wider nine-versus-thirteen label-view discrepancy and source-license redistribution obligations remain unresolved.
+The verified development subset contains 6,000 training and 1,200 validation records, with 750 and 150 examples per category. The development fingerprint is `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84`. Development quotas and the twelve documented subset quality checks passed. The planned 800-record held-out test subset remains unacquired and reserved until model selection. Development issuer, ID, and exact-text checks and source/template assessments have documented limits; they do not establish independence across the source corpus. The wider nine-versus-thirteen label-view discrepancy and source-license redistribution obligations remain unresolved.
 
-## Approach and why
+## Approach and evaluation methodology
 
-The planned input is English `file_content` only, with official issuer-held-out partitions and seed-42 quotas of 750/category train, 150 validation, and 100 test. The model comparison includes majority class, TF-IDF + Logistic Regression, TF-IDF + Linear SVM, and a lightweight Hugging Face model. Macro F1 is primary because it weights the eight categories equally despite class-size imbalance. Repeated seeds are used; differences ≤0.01 are effective ties, resolved by lower validation p95 latency and stable model ID. Selection uses validation results only, freezes a registered model version, and precedes a single test evaluation.
+The permitted model input is English `file_content` only. The pipeline preserves official issuer-held-out partitions and uses sampling seed 42 with quotas of 750 training, 150 validation, and 100 planned test documents per category. The compared candidates are majority class, TF-IDF + Logistic Regression, TF-IDF + Linear SVM, and a lightweight Hugging Face model. Macro F1 is the primary selection metric. Repeated training seeds are 17, 42, 73, 101, and 2025; they are repeated fits on one fixed development split, not independent data resampling. Differences of at most 0.01 are effective ties, followed by lower validation p95 latency and stable model-ID tie-breaking.
 
-The planned final report includes accuracy, macro precision/recall/F1, per-class metrics, confusion matrices, seed mean and standard deviation, CPU batch-one p50/p95 latency including tokenization/inference, and load time separately. The classical development runs achieved the validation results summarized below. Since the TF-IDF models made no validation errors, the data card documents ten challenging correct cases per model and masking-related score changes; the team review of those findings remains pending. Proposed gates (not results) are mean validation Macro F1 ≥0.85, final test Macro F1 ≥0.85, CPU p95 <5 seconds/document, and passed leakage controls. No held-out test result is available.
+The implemented campaign checks candidate/seed run evidence, data and configuration fingerprints, registry integrity, and model cards before freezing a selected model version and run ID. The final evaluator verifies that selection and the registered artifact before lazy held-out acquisition. Final metrics are not used for model selection. The full project campaign has not yet generated an integrated frozen selection.
 
-## Baseline and final results
+The proposed pass criteria remain mean validation Macro F1 ≥0.85 across five seeds, final held-out Macro F1 ≥0.85, CPU batch-one p95 below 5 seconds per document, passing split/leakage controls, and review of at least ten actual validation errors with at least two evidence-backed findings. These criteria are not revised to match observed scores. The validation criterion has partial reported evidence; the final-test and latency criteria are unmeasured. The error-count criterion is unmet for the two TF-IDF models because their reported validation predictions contain no errors.
 
-The baseline is majority-class prediction. All three classical candidates completed five training seeds on the fixed seed-42 development split. These results are repeated runs on one split, not independent resampling experiments. The lightweight Hugging Face candidate has not been trained in the project experiment campaign. Detailed title-ablation and confidence evidence is summarized in [DATA.md](DATA.md); run-level files are retained outside the repository.
+The planned final report includes accuracy, macro precision/recall/F1, per-class metrics, confusion matrices, seed means and standard deviations, CPU batch-one p50/p95 latency including tokenization/inference, and model load time separately. The existing classical validation summaries are reported below; supporting run-level evidence is outside Git and has not been reconciled with unified tracker/campaign records. Therefore, the summaries are not independently reproduced by the current repository's project campaign.
 
-| Model | Seeds | Validation accuracy mean ± SD | Validation Macro F1 mean ± SD | Macro precision | Macro recall | CPU p50/p95 (ms/document) | Load time (s) | Final test Macro F1 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Majority class | 5 | 0.1250 ± 0.0000 | 0.0278 ± 0.0000 | Pending | Pending | Pending | Pending | Reserved |
-| TF-IDF + Logistic Regression | 5 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | Pending | Pending | Pending | Pending | Reserved |
-| TF-IDF + Linear SVM | 5 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | Pending | Pending | Pending | Pending | Reserved |
-| Lightweight Hugging Face | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Reserved |
+The TF-IDF models had zero observed validation errors. Accordingly, no incorrect examples are relabeled as errors for analysis: DATA.md records ten challenging correct cases per model and masking-related score changes. The original scope target of reviewing ten actual validation errors is not met for those models. Two evidence-backed observations are reported in DATA.md, and the team's review of the analysis remains pending.
 
-The three classical models ran on the same development split with training seeds 17, 42, 73, 101, and 2025. Their reported validation accuracy and macro F1 standard deviations were zero. The title-masked validation ablation retained 100% accuracy and macro F1 for both TF-IDF models under header and full-text category phrase masking. See [DATA.md](DATA.md) for confidence, limitations, and per-category analysis.
+## Classical development results
 
-**Final feasibility verdict:** Pending measured validation and held-out test results.
+The baseline is majority-class prediction. The table reports the existing five-seed summaries on the same fixed development split. It is not the result of a unified candidate campaign. Precision/recall details and CPU latency were not supplied in the reported summaries and are left pending.
+
+| Model | Training seeds | Validation accuracy mean ± SD | Validation Macro F1 mean ± SD | Macro precision | Macro recall | CPU p50/p95 (ms/document) | Load time (s) | Final test Macro F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Majority class | 5 | 0.1250 ± 0.0000 | 0.0278 ± 0.0000 | Pending | Pending | Pending | Pending | Not measured |
+| TF-IDF + Logistic Regression | 5 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | Pending | Pending | Pending | Pending | Not measured |
+| TF-IDF + Linear SVM | 5 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | Pending | Pending | Pending | Pending | Not measured |
+| Lightweight Hugging Face | Not trained | Not measured | Not measured | Not measured | Not measured | Pending | Pending | Not measured |
+
+The classical model results used training seeds 17, 42, 73, 101, and 2025. The title-masked ablation used the frozen seed-42 classifiers and reported 100% validation accuracy and Macro F1 for both TF-IDF models under header and full-text category phrase masking. DATA.md contains the conditions, masking statistics, confidence summaries, challenging-correct-case findings, and limitations. The Linear SVM's softmax-transformed decision scores are **uncalibrated scores, not probabilities**. Logistic regression outputs are model probabilities without additional calibration.
+
+Perfect validation results on this synthetic subset do not demonstrate real-world generalization. Repeated synthetic patterns, nearest-neighbor similarity, shared source attributes, and other lexical shortcuts remain plausible. Final feasibility status is **pending** measured unified validation, CPU latency, and final held-out evidence.
+
+## Implementation and experiment status
+
+- **Completed:** typed interfaces/configuration; pinned dataset loading and deterministic development sampling; text-only feature preparation; three classical adapters and a lightweight pretrained adapter implementation; experiment tracking; immutable versioned registry; model cards; campaign/frozen-selection verification; held-out test gate; integrity-verified predictor; Gradio app; and offline synthetic integration tests.
+- **Classical evidence:** 15 validation run summaries, title-masked ablation, and confidence/challenging-case analysis are documented. The run-level files remain outside the repository and have not been imported into `reports/experiments/`, `reports/results.csv`, or `reports/campaigns/` as a complete unified campaign. This phase did not rerun or alter those experiment records.
+- **Pending experiments and evidence:** run the configured candidates and seeds through the unified validation workflow; train and evaluate the pretrained adapter; integrate verified actual run evidence without duplicate or overwrite; freeze the validation-based project selection; register the selected production model and card; measure CPU inference; acquire and evaluate the reserved test set once; and complete the corresponding final report.
+- **Pending deployment:** the Gradio application is implemented, but no trusted production model version is available in the repository, no local live-startup evidence has been recorded, and no Hugging Face Space has been created.
 
 ## Deployment
 
-**Not deployed.** The preferred target is a free public Hugging Face Space with local CPU inference; paid hosting is prohibited. The fallback is local validation recorded in `reports/app_check.txt`, containing the startup line, one valid prediction, and two error messages. The Gradio app is Stebin-owned and unfinished; public Space availability and the local check remain unverified.
+**Implemented, not deployed.** The `app.py` Gradio entry point uses the integrity-verified predictor and requires an explicit model version and registry location. The application warns against confidential document uploads and does not persist or log submitted text in application code. Deployment still requires a trusted registered model artifact, explicit runtime configuration, CPU compatibility/startup validation, a privacy review of the hosting platform, and deployment evidence. The planned local fallback is `reports/app_check.txt`, containing the startup line, one successful prediction, and two meaningful error cases; this evidence is pending. Paid hosting and paid inference are prohibited by project scope.
 
-## Technical risks that remain
+## Risks and limitations
 
 | Risk | Evidence/status | Mitigation or fallback | Owner |
 |---|---|---|---|
-| English quota shortfall or Hub HTTP 429 | Development quotas passed; held-out test data has not been acquired. | Development acquisition used pinned Parquet and selective columns. Test quota verification is deferred until final model selection; shortfalls will be reported without changing targets. | Ibrahim |
-| Template/source-record leakage | Development checks found no shared combined signatures or sampled issuer, ID, or exact-text overlap. This does not prove underlying source independence or rule out all shortcuts. | Keep metadata out of model inputs, review high similarity cases, and interpret the title-masked validation results within the documented synthetic-data limits. | Ibrahim |
-| Synthetic-data domain gap and privacy-shaped fields | The publisher describes generated data based on sample databases; this does not establish operational validity or privacy safety. | The intended use is academic feasibility and human review. Confidential uploads are prohibited; real use would require an approved de-identified pilot. | Team |
-| Quality/latency target miss | Classical development Macro F1 ranges from 0.0278 to 1.0000; pretrained, held-out test, and CPU latency results are pending. | Report model and latency outcomes separately; retain classical and smaller candidates; exclude test results from tuning. | Team |
-| Free public hosting unavailable | Team account eligibility and public deployment have not been tested. | Local app validation is the documented fallback; paid hosting is prohibited. | Stebin |
+| English quota shortfall or Hub HTTP 429 | Development quotas passed; held-out test is unacquired. | Use pinned data and bounded retry; report any held-out quota shortfall without changing targets. | Ibrahim |
+| Template/source-record similarity | Development checks found no sampled issuer, ID, or exact-text overlap; near-duplicate and source/template assessments show residual similarity and shared attributes. | Keep audit metadata out of features, review challenging examples, and limit claims to the synthetic subset. | Ibrahim |
+| Synthetic-data domain gap and privacy-shaped fields | Publisher describes generated data based on sample databases; this does not establish operational validity or privacy safety. | Use only for academic feasibility and human review. Prohibit confidential uploads; real use requires an approved de-identified pilot. | Team |
+| Model quality or latency target miss | Majority validation Macro F1 is below target; TF-IDF summaries are perfect on validation; pretrained, unified selection, final test, and latency evidence are pending. | Report results and limitations separately; exclude test results from tuning. | Team |
+| Hosting or artifact readiness | App code exists, but no project model is registered or deployed; host eligibility is unverified. | Produce reviewed model evidence and local startup check before deciding on a public Space; retain the documented local fallback. | Stebin |
 
 ## Plan for the capstone
 
-1. **Completed Ibrahim contributions:** pinned development acquisition, quota checks, deterministic sampling, leakage assessments, features, classical models, validation experiments, and DATA.md. Held-out test acquisition remains deferred.
-2. **Completed Stebin contributions:** pretrained adapter, versioned prediction interface, Gradio app, and deployment configuration. Project pretrained training and deployment validation remain pending.
-3. **Integration and evaluation:** integration tests now cover adapter discovery and a synthetic classical model round trip through tracked artifact registration, integrity-verified loading, and the app interface. The team still needs to run the selected project campaign, freeze selection, and perform the one final held-out evaluation.
-4. **Team results work:** review the documented challenging validation cases, complete pretrained and latency evidence, and assign the feasibility verdict from measured results.
+1. **Ibrahim's completed contributions:** pinned development acquisition, quota checks, deterministic sampling, leakage assessments, text features, classical models, and DATA.md. Held-out test acquisition remains deferred.
+2. **Stebin's implemented contributions:** pretrained adapter, versioned prediction interface, Gradio app, and deployment configuration. Pretrained project experiments and deployment validation remain pending.
+3. **Integration and evaluation:** offline tests cover synthetic adapter discovery and a classical model round trip through tracked artifact registration, integrity-verified loading, and the app interface. The project still needs a unified campaign, frozen selection, and the one authorized held-out evaluation.
+4. **Team results work:** integrate only verifiable existing run evidence, review the documented title-masked/challenging-correct-case findings, complete pretrained and CPU latency evidence, and determine the feasibility verdict from measured results.
 
 ## Team and sources
 
-- **Muharrem Kaya (`matthewkaya`):** contracts, configuration, tracking, registry, cards, training/evaluation orchestration, integration, and this report integration.
-- **Ibrahim Gebrel (`igebrel`):** data acquisition, sampling, leakage controls, features, baseline, classical models, and DATA.md.
-- **Stebin George (`stebin-george`):** pretrained adapter, prediction interface, Gradio app, and deployment/local fallback.
-- **AI-use disclosure:** AI tools assisted with code, tests, and technical documentation for shared contracts, configuration, tracking, registry, model cards, training/evaluation orchestration, and integration. The separate AI-use statement discussed with the instructor provides the team's full contribution details.
+- **Muharrem Kaya (`matthewkaya`):** contracts, configuration, tracking, registry, model cards, training/evaluation orchestration, integration, and report integration.
+- **Ibrahim Gebrel (`igebrel`):** data acquisition, sampling, leakage controls, features, baseline, classical models, and classical development evidence.
+- **Stebin George (`stebin-george`):** pretrained adapter, prediction interface, Gradio app, and deployment configuration.
+- **AI-use disclosure:** AI tools assisted with code, tests, and technical documentation for shared contracts, configuration, tracking, registry, model cards, training/evaluation orchestration, integration, and the documentation/CI consistency revisions in this report. The separate AI-use statement discussed with the instructor provides the team's full contribution details.
 - **Dataset and license:** [Pinned dataset card](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2/tree/0e9f5198e7e09f858834e544f96ec12436fdbb5e); [pinned size metadata](https://datasets-server.huggingface.co/size?dataset=AyoubChLin%2FCompany-document-dataset-v2&revision=0e9f5198e7e09f858834e544f96ec12436fdbb5e).
 - **Dataset creator:** Cherguelaine Ayoub, “Company Documents v2: Synthetic Business Documents,” 2026. [Dataset repository](https://github.com/AyoubCherguelaine/Company-document-dataset-v2).
-- **Software and evaluation configuration:** Python 3.12.15 Conda environment and pinned requirements; see `environment.yml`, `requirements.txt`, `configs/base.yaml`.
+- **Software and evaluation configuration:** Python 3.12.15 Conda environment and pinned requirements; see `environment.yml`, `requirements.txt`, and `configs/base.yaml`.
