@@ -1,6 +1,6 @@
 # Data card: Agentsfer Business Document Classification
 
-> **Status:** Development dataset acquisition, deterministic English sampling, dataset fingerprint generation, and development data quality assessments have been completed. The verified development subset contains 7,200 documents across eight business document categories. The planned 800-document held-out test subset remains deferred until final model selection. Title-masked model ablation and final held-out evaluation remain pending. Ibrahim Gebrel is responsible for data acquisition, sampling, quality assessment, leakage controls, and classical machine learning integration.
+> **Status:** Development dataset acquisition, deterministic English sampling, dataset fingerprint generation, and development data quality assessments have been completed. The verified development subset contains 7,200 documents across eight business document categories. The planned 800-document held-out test subset remains deferred until final model selection. Title-masked validation ablation and development confidence analysis have been completed. Final held-out evaluation remains pending. Ibrahim Gebrel is responsible for data acquisition, sampling, quality assessment, leakage controls, and classical machine learning integration.
 
 ## Source and licence
 
@@ -371,9 +371,56 @@ The quote category produced no exact category phrase matches under the implement
 
 Document titles are legitimate textual information available at prediction time. Nevertheless, frequent explicit category names may cause classifiers to rely heavily on title recognition rather than broader document semantics.
 
-A title-masked validation ablation is therefore planned to quantify model sensitivity to explicit category phrases. The ablation should compare the original-text and title-masked validation performance without accessing the held-out test partition.
+A title-masked validation ablation was subsequently completed to quantify model sensitivity to explicit category phrases. Results are documented below.
 
 No dataset records were modified during this diagnostic assessment.
+
+### Completed title-masked validation ablation
+
+The three frozen classical classifiers trained with seed 42 were evaluated on the same 1,200 validation documents under three conditions: original text, title masking within the first 300 characters, and full-text category phrase masking. No model was refitted and the held-out test loader was not invoked.
+
+The label-independent, case-insensitive masking procedure covered all eight category names, plural forms, separator variations, and quotation terminology. Matches crossing the header boundary were included in header masking. This broader matching policy differs from the earlier exact category phrase assessment.
+
+| Masking coverage | Header | Full text |
+|---|---:|---:|
+| Affected validation documents | 1,200 | 1,200 |
+| Removed phrase occurrences | 1,269 | 3,361 |
+
+| Model | Original accuracy / macro F1 | Header-masked accuracy / macro F1 | Full-text-masked accuracy / macro F1 |
+|---|---:|---:|---:|
+| Majority class | 12.50% / 2.78% | 12.50% / 2.78% | 12.50% / 2.78% |
+| TF-IDF logistic regression | 100% / 100% | 100% / 100% | 100% / 100% |
+| TF-IDF linear SVM | 100% / 100% | 100% / 100% | 100% / 100% |
+
+All nine model-condition evaluations were completed, representing 10,800 predictions. Both TF-IDF models retained perfect validation classification across all eight categories under both masking conditions. The majority baseline retained 1,050 errors per condition.
+
+The results indicate that the tested explicit category phrases were not necessary for correct classification on this validation subset. They do not establish independence from synthetic generation patterns, source-record similarity, other lexical shortcuts, or real-world document distributions. Full-text masking may also remove legitimate business terminology.
+
+### Development confidence and challenging-case analysis
+
+Original and full-text-masked predictions were compared using the same frozen models and validation records (7,200 predictions in total).
+
+| Model | Mean top score: original | Mean top score: masked | Mean margin: original | Mean margin: masked |
+|---|---:|---:|---:|---:|
+| Majority class | 0.125000 | 0.125000 | 0.000000 | 0.000000 |
+| TF-IDF logistic regression | 0.916424 | 0.838780 | 0.893722 | 0.792989 |
+| TF-IDF linear SVM | 0.549811 | 0.449542 | 0.468442 | 0.350070 |
+
+The margin is the difference between the two highest class scores. Logistic regression uses predicted probabilities without additional calibration; SVM uses softmax-normalized decision scores, which are not calibrated probabilities. Score changes should be interpreted within each model rather than as directly comparable confidence estimates across models.
+
+Ten challenging validation cases per model and ten largest masking-related score drops per model were examined. The following findings were observed:
+
+- Explicit category phrase masking reduced mean true-class scores by 0.077643 for logistic regression and 0.100269 for SVM without changing predicted labels. Category phrases therefore contributed to score strength even when classification accuracy remained unchanged.
+- Invoice-versus-quote ambiguity recurred among the lowest-scoring correct predictions: six of ten logistic regression cases and four of ten SVM cases were invoices with quote as runner-up.
+- The majority baseline produced tied class scores and 1,050 errors. Its selected challenging cases are not representative of the full error distribution.
+
+The two TF-IDF models had no validation misclassifications, so challenging correct predictions were examined instead. Team review of these findings remains pending. No raw text or document identifiers were exported.
+
+### Classical development experiment summary
+
+All three classical models were evaluated using training seeds 17, 42, 73, 101, and 2025, with the same development sampling seed of 42 and the same dataset fingerprint. All 15 runs completed successfully. The majority baseline achieved mean validation accuracy 0.125 and macro F1 0.027778; both TF-IDF models achieved mean validation accuracy and macro F1 of 1.0. The observed standard deviation of these metrics was zero for each model. These are repeated training runs on a fixed development split, not independent dataset resampling experiments.
+
+Experimental evidence was retained outside the repository in the local classical experiment directory. The title ablation and confidence analysis summaries, per-category results, and challenging-case reports contain no raw document text. Final evidence handoff and team review remain pending.
 
 ### Leakage prevention and feature controls
 
@@ -394,13 +441,13 @@ The project applies the following development controls:
 - Deferred held-out test acquisition and evaluation.
 - Exclusion of raw document text and identifiers from public reports.
 
-The classical model implementations must maintain these feature and preprocessing boundaries.
+The classical model implementations maintain these feature and preprocessing boundaries, as verified by contribution-specific automated tests and validation-only experiments.
 
 ### Remaining quality and evaluation work
 
 The following items remain pending:
 
-- Title-masked model validation ablation.
+- Team review of completed title-masked ablation and challenging-case findings.
 - Further investigation of highly similar development documents where practical.
 - Verification of underlying source-record independence where reliable identifiers are available.
 - Held-out test acquisition after final model selection.
@@ -422,7 +469,7 @@ The balanced experimental dataset assigns equal representation to each selected 
 
 Although the sampled development partitions contain no shared issuers, source database categories and individual template-related attributes recur across partitions. The near-duplicate assessment also identified residual textual similarity.
 
-Explicit category phrases occur in 87.50% of the sampled training and validation documents. Consequently, strong validation performance may partly reflect recognition of synthetic document titles and recurring generation patterns.
+Explicit category phrases occur in 87.50% of the sampled training and validation documents. The completed masking experiments retained perfect TF-IDF validation accuracy but reduced prediction scores and margins. Recurring synthetic generation patterns and residual source or template similarity remain possible explanations for strong validation performance.
 
 Synthetic fields can still resemble personal or confidential information. Employment and payslip categories are excluded.
 
@@ -455,7 +502,7 @@ The fingerprint construction incorporates:
 - Permitted model text column.
 - Deferred held-out test sampling policy.
 
-The same development fingerprint was observed during balanced dataset construction, quality verification, near-duplicate assessment, source and template assessment, and title shortcut assessment.
+The same development fingerprint was observed during balanced dataset construction, quality verification, near-duplicate assessment, source and template assessment, title shortcut assessment, and classical development experiments.
 
 The fingerprint does not require access to held-out test records and remains independent of final test acquisition.
 
