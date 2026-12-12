@@ -10,6 +10,7 @@ import math
 import os
 import re
 import sys
+import tempfile
 import threading
 import uuid
 from dataclasses import asdict, dataclass
@@ -189,19 +190,20 @@ def _installed_library_versions() -> dict[str, str]:
 
 def _atomic_json(path: Path, record: dict[str, Any], *, exclusive: bool = False) -> None:
     encoded = json.dumps(record, sort_keys=True, indent=2, allow_nan=False) + "\n"
-    if exclusive:
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-        try:
-            descriptor = os.open(path, flags, 0o644)
-        except FileExistsError as exc:
-            raise TrackingError(f"Experiment run already exists: {path.stem}") from exc
+    descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    temporary = Path(temporary_name)
+    try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
             stream.write(encoded)
-        return
-    temporary = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
-    try:
-        temporary.write_text(encoded, encoding="utf-8")
-        temporary.replace(path)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if exclusive:
+            try:
+                os.link(temporary, path)
+            except FileExistsError as exc:
+                raise TrackingError(f"Experiment run already exists: {path.stem}") from exc
+        else:
+            temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
 

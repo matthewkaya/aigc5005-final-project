@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import random
+import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -12,7 +14,7 @@ from pathlib import Path
 from threading import Event
 
 import pytest
-from agentsfer.campaign import ValidationCampaignStore
+from agentsfer.campaign import CampaignError, ValidationCampaignStore, _safe_card_path
 from agentsfer.card import ModelCardGenerator
 from agentsfer.config import load_config
 from agentsfer.contracts import DatasetSplit, DataSplit, DocumentRecord, Prediction, TrainingExample
@@ -143,7 +145,13 @@ def _synthetic_test_split(config):
     return DatasetSplit(DataSplit.TEST, tuple(records))
 
 
-def _build_completed_campaign(tmp_path: Path, campaign_id: str, model_id: str = "majority_class"):
+def _build_completed_campaign(
+    tmp_path: Path,
+    campaign_id: str,
+    model_id: str = "majority_class",
+    *,
+    reports_dir: Path | None = None,
+):
     config = load_config(
         env={
             "AGENTSFER__MODELS__CANDIDATES": model_id,
@@ -151,7 +159,7 @@ def _build_completed_campaign(tmp_path: Path, campaign_id: str, model_id: str = 
             "AGENTSFER__EVALUATION__WARMUP_RUNS": "1",
         }
     )
-    reports_dir = tmp_path / "reports"
+    reports_dir = reports_dir or tmp_path / "reports"
     tracker = ExperimentTracker(
         config,
         records_dir=reports_dir / "experiments",
@@ -299,6 +307,71 @@ def test_validation_only_campaign_freezes_verified_selection_without_test_access
     assert frozen.evidence_sha256
 
 
+def test_completed_campaign_card_evidence_cannot_be_mutated(tmp_path: Path) -> None:
+    bundle = _build_completed_campaign(tmp_path, "immutable-card-evidence")
+    campaign_path = bundle["store"].path_for("immutable-card-evidence")
+    before = campaign_path.read_bytes()
+    run = bundle["tracker"].list_campaign_runs("immutable-card-evidence")[0]
+    version = run["registered_model_version"]
+    card_path = bundle["cards"].output_dir / f"{version}.md"
+    card_content = card_path.read_text(encoding="utf-8")
+    with pytest.raises(CampaignError, match="incomplete campaign"):
+        bundle["store"].mark_card_failed(
+            "immutable-card-evidence", run["run_id"], RuntimeError("late card error")
+        )
+    with pytest.raises(CampaignError, match="incomplete campaign"):
+        bundle["store"].mark_card_complete(
+            "immutable-card-evidence",
+            run["run_id"],
+            card_path,
+            card_content,
+            card_root=bundle["cards"].output_dir,
+        )
+    assert campaign_path.read_bytes() == before
+
+
+def test_campaign_card_evidence_survives_repository_relocation(tmp_path: Path) -> None:
+    original_root = tmp_path / "original-checkout"
+    original_root.mkdir()
+    bundle = _build_completed_campaign(original_root, "portable-campaign")
+    campaign_path = bundle["store"].path_for("portable-campaign")
+    original_record = json.loads(campaign_path.read_text())
+    original_version = original_record["runs"][0]["registry_version"]
+    assert original_record["runs"][0]["card_path"] == f"{original_version}.md"
+
+    relocated_root = tmp_path / "relocated-checkout"
+    shutil.move(original_root, relocated_root)
+    tracker = ExperimentTracker(
+        bundle["config"],
+        records_dir=relocated_root / "reports" / "experiments",
+        results_path=relocated_root / "reports" / "results.csv",
+    )
+    registry = VersionedModelRegistry(bundle["config"], root=relocated_root / "registry")
+    cards = ModelCardGenerator(
+        bundle["config"], registry, tracker, output_dir=relocated_root / "registry" / "model_cards"
+    )
+    relocated_store = ValidationCampaignStore(relocated_root / "reports")
+    selection = relocated_store.load_completed(
+        "portable-campaign",
+        config=bundle["config"],
+        tracker=tracker,
+        registry=registry,
+        cards=cards,
+        dataset_fingerprint=bundle["data"].dataset_fingerprint,
+    )
+    assert selection.registry_version == original_version
+    assert registry.verify(original_version)
+
+
+@pytest.mark.parametrize(
+    "relative_path",
+    ["../outside.md", "nested/../../outside.md", "/outside.md", "nested\\outside.md"],
+)
+def test_campaign_card_paths_reject_traversal(tmp_path: Path, relative_path: str) -> None:
+    with pytest.raises(CampaignError, match="safe relative path"):
+        _safe_card_path(relative_path, tmp_path / "model_cards")
+
+
 def test_final_evaluation_is_single_use_for_heldout_identity_across_campaigns_and_models(
     tmp_path: Path,
 ) -> None:
@@ -327,7 +400,32 @@ def test_final_evaluation_is_single_use_for_heldout_identity_across_campaigns_an
     assert evidence["status"] == "COMPLETED"
     assert evidence["attempts"][0]["test_manifest_sha256"]
     report = json.loads((first["reports_dir"] / "final.json").read_text())
-    assert report["campaigns"][identity.identity_sha256]["selected_model_id"] == "majority_class"
+    final_campaign = report["campaigns"]["validation-a"]
+    campaign_record = json.loads(first["store"].path_for("validation-a").read_text())
+    selected = campaign_record["selection"]
+    assert final_campaign["selected_model_id"] == selected["model_id"] == "majority_class"
+    assert final_campaign["selected_registry_version"] == selected["registry_version"]
+    assert final_campaign["selected_run_id"] == selected["run_id"]
+    assert final_campaign["validation_campaign_path"] == "campaigns/validation-a.json"
+    assert final_campaign["validation_campaign_sha256"] == campaign_record["record_sha256"]
+    assert final_campaign["validation_aggregates"] == selected["validation_aggregates"]
+    assert final_campaign["validation_results"] == selected["validation_results"]
+    assert final_campaign["validation_macro_f1_means"] == selected["validation_means"]
+    assert final_campaign["effective_tie_delta"] == selected["tie_delta"]
+    assert final_campaign["frozen_selection"]["evidence_sha256"] == campaign_record["record_sha256"]
+    tracker_run = first["tracker"].get_run_record(selected["run_id"])
+    registry_metadata = first["registry"].metadata(selected["registry_version"])
+    assert tracker_run["campaign_id"] == final_campaign["campaign_id"]
+    assert registry_metadata["experiment_id"] == selected["run_id"]
+    run_evidence = campaign_record["runs"][0]
+    assert run_evidence["card_path"] == f"{selected['registry_version']}.md"
+    card_path = first["cards"].output_dir / run_evidence["card_path"]
+    assert hashlib.sha256(card_path.read_bytes()).hexdigest() == run_evidence["card_sha256"]
+    with (first["tracker"].results_path).open(encoding="utf-8", newline="") as stream:
+        csv_rows = list(csv.DictReader(stream))
+    csv_row = next(row for row in csv_rows if row["run_id"] == selected["run_id"])
+    assert csv_row["campaign_id"] == final_campaign["campaign_id"]
+    assert csv_row["registered_model_version"] == selected["registry_version"]
 
     second = _build_completed_campaign(tmp_path, "validation-b", "tfidf_logistic_regression")
     blocked_calls = []
@@ -703,7 +801,8 @@ def test_completed_metrics_can_recover_missing_report_without_reevaluation(
 ) -> None:
     from agentsfer import evaluate as evaluate_module
 
-    bundle = _build_completed_campaign(tmp_path, "report-recovery")
+    reports_dir = tmp_path / "custom-report-directory"
+    bundle = _build_completed_campaign(tmp_path, "report-recovery", reports_dir=reports_dir)
     calls = []
     real_update = evaluate_module._update_final_report
     monkeypatch.setattr(
@@ -727,18 +826,19 @@ def test_completed_metrics_can_recover_missing_report_without_reevaluation(
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(train_module, "load_config", lambda _path: bundle["config"])
+    monkeypatch.setattr(train_module, "ExperimentTracker", lambda _config: bundle["tracker"])
     monkeypatch.setattr(
         train_module,
         "_load_training_data",
         lambda _config: pytest.fail("final report recovery must not load any dataset split"),
     )
     assert train_module.main(["--recover-final-report"]) == 0
-    identity = heldout_evaluation_identity(bundle["config"])
     report = json.loads((bundle["reports_dir"] / "final.json").read_text())["campaigns"][
-        identity.identity_sha256
+        "report-recovery"
     ]
-    assert report["status"] == "COMPLETED"
+    assert report["status"] == "completed"
     assert len(calls) == 1
+    assert not (tmp_path / "reports" / "final.json").exists()
     final_json = json.loads((bundle["reports_dir"] / "final.json").read_text())
     assert len(final_json["campaigns"]) == 1
 
@@ -786,6 +886,69 @@ def test_incomplete_candidate_campaign_never_receives_frozen_selection(tmp_path:
     record = json.loads((reports_dir / "campaigns" / "incomplete-candidate.json").read_text())
     assert record["status"] == "training_failed"
     assert record["selection"] is None
+
+
+def test_interrupted_campaign_preserves_completed_runs_but_cannot_be_selected(
+    tmp_path: Path,
+) -> None:
+    config = load_config(
+        env={
+            "AGENTSFER__MODELS__CANDIDATES": "majority_class,tfidf_logistic_regression",
+            "AGENTSFER__MODELS__PRETRAINED_TRAINING_SEEDS": "17",
+            "AGENTSFER__EVALUATION__WARMUP_RUNS": "1",
+        }
+    )
+    reports_dir = tmp_path / "reports"
+    tracker = ExperimentTracker(
+        config, records_dir=reports_dir / "experiments", results_path=reports_dir / "results.csv"
+    )
+    registry = VersionedModelRegistry(config, root=tmp_path / "registry")
+    cards = ModelCardGenerator(
+        config, registry, tracker, output_dir=tmp_path / "registry" / "model_cards"
+    )
+    labels = config.dataset.categories
+    data = TrainingData(
+        _split(DataSplit.TRAIN, {label: f"train-{label}" for label in labels}),
+        _split(DataSplit.VALIDATION, {label: f"validation-{label}" for label in labels}),
+        lambda: pytest.fail("interrupted validation campaign accessed held-out data"),
+        "sha256:interrupted-campaign-fixture",
+    )
+
+    class InterruptedAdapter(FixtureAdapter):
+        def create_model(self, *, seed: int):
+            raise KeyboardInterrupt("synthetic process interruption")
+
+    adapters = {
+        "majority_class": FixtureAdapter("majority_class", labels),
+        "tfidf_logistic_regression": InterruptedAdapter("tfidf_logistic_regression", labels),
+    }
+    with pytest.raises(KeyboardInterrupt, match="synthetic process interruption"):
+        TrainingOrchestrator(config, tracker, registry, cards).run(
+            data, adapters, campaign_id="interrupted-campaign"
+        )
+
+    campaign = ValidationCampaignStore(reports_dir)
+    record = json.loads(campaign.path_for("interrupted-campaign").read_text())
+    completed_runs = [
+        run
+        for run in tracker.list_campaign_runs("interrupted-campaign")
+        if run["status"] == "succeeded"
+    ]
+    assert record["status"] == "running"
+    assert record["selection"] is None
+    assert len(record["runs"]) == 1
+    assert len(completed_runs) == 1
+    version = completed_runs[0]["registered_model_version"]
+    assert registry.verify(version)
+    with pytest.raises(CampaignError, match="not complete"):
+        campaign.load_completed(
+            "interrupted-campaign",
+            config=config,
+            tracker=tracker,
+            registry=registry,
+            cards=cards,
+            dataset_fingerprint=data.dataset_fingerprint,
+        )
 
 
 def test_stale_evaluation_lock_fails_closed_before_test_access(tmp_path: Path) -> None:
@@ -985,9 +1148,8 @@ def test_external_hub_adapter_runs_through_verified_registry_and_cli(
     registry_version = next((tmp_path / "registry").glob("v*"))
     assert not (registry_version / "artifacts").exists()
     final_report = json.loads((tmp_path / "reports" / "final.json").read_text())
-    identity = heldout_evaluation_identity(config)
-    final_run = final_report["campaigns"][identity.identity_sha256]
-    assert final_run["status"] == "COMPLETED"
+    final_run = final_report["campaigns"]["cli-external-1"]
+    assert final_run["status"] == "completed"
     assert final_run["selected_registry_version"] == registry_version.name
     assert final_run["evaluation"]["split"] == "test"
     assert final_run["model_load_duration_seconds"] >= 0

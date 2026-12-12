@@ -538,24 +538,38 @@ class FinalEvaluationCampaign:
                 completed = {
                     "campaign_id": self.campaign_id,
                     "heldout_identity_sha256": self.identity.identity_sha256,
+                    "validation_campaign_path": f"campaigns/{self.campaign_id}.json",
+                    "validation_campaign_sha256": selection.evidence_sha256,
+                    "dataset_fingerprint": selection.dataset_fingerprint,
+                    "configuration_fingerprint": selection.configuration_fingerprint,
+                    "frozen_selection": {
+                        "model_id": selection.model_id,
+                        "registry_version": selection.registry_version,
+                        "run_id": selection.run_id,
+                        "campaign_id": selection.campaign_id,
+                        "evidence_sha256": selection.evidence_sha256,
+                    },
                     "selected_model_id": selection.model_id,
                     "selected_registry_version": selection.registry_version,
                     "selected_run_id": selection.run_id,
-                    "validation_campaign_sha256": selection.evidence_sha256,
-                    "status": "COMPLETED",
+                    "validation_macro_f1_means": selection.validation_means,
+                    "validation_aggregates": selection.validation_aggregates,
+                    "validation_results": selection.validation_results,
+                    "effective_tie_delta": selection.tie_delta,
+                    "status": "completed",
+                    "started_at_utc": attempt["authorized_at_utc"],
                     "completed_at_utc": datetime.now(UTC).isoformat(),
                     "model_load_duration_seconds": model_load_duration_seconds,
                     "test_manifest_sha256": attempt["test_manifest_sha256"],
                     "evaluation": summary.to_dict(),
                 }
                 attempt["final_report"] = completed
-                attempt.update(completed)
+                attempt.update({key: value for key, value in completed.items() if key != "status"})
+                attempt["status"] = "COMPLETED"
                 attempt["stage"] = "completed"
                 state["status"] = "COMPLETED"
                 _write_gate(self.ledger_path, state)
-                _update_final_report(
-                    self.reports_dir / "final.json", self.identity.identity_sha256, completed
-                )
+                _update_final_report(self.reports_dir / "final.json", self.campaign_id, completed)
                 return summary
             except Exception as exc:
                 if state is not None and attempt is not None and state.get("status") != "COMPLETED":
@@ -595,10 +609,13 @@ def recover_completed_final_report(reports_dir: str | Path, config: Any) -> dict
         completed_attempt.get("status") != "COMPLETED"
         or not isinstance(report, dict)
         or report.get("heldout_identity_sha256") != identity.identity_sha256
-        or report.get("status") != "COMPLETED"
+        or report.get("status") != "completed"
     ):
         raise EvaluationError("Completed evaluation report evidence is invalid")
-    _update_final_report(Path(reports_dir) / "final.json", identity.identity_sha256, report)
+    campaign_id = report.get("campaign_id")
+    if not isinstance(campaign_id, str) or not campaign_id:
+        raise EvaluationError("Completed evaluation report has no campaign ID")
+    _update_final_report(Path(reports_dir) / "final.json", campaign_id, report)
     return report
 
 
@@ -617,7 +634,9 @@ def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def _update_final_report(path: Path, identity: str, result: dict[str, Any]) -> None:
+def _update_final_report(path: Path, campaign_id: str, result: dict[str, Any]) -> None:
+    if not isinstance(campaign_id, str) or result.get("campaign_id") != campaign_id:
+        raise EvaluationError("Final report campaign identity is invalid")
     lock = path.with_suffix(".lock")
     try:
         descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
@@ -630,12 +649,12 @@ def _update_final_report(path: Path, identity: str, result: dict[str, Any]) -> N
         )
         if not isinstance(existing, dict) or not isinstance(existing.get("campaigns"), dict):
             raise EvaluationError("reports/final.json has an invalid schema")
-        current = existing["campaigns"].get(identity)
+        current = existing["campaigns"].get(campaign_id)
         if current is not None:
             if current != result:
                 raise EvaluationError("Refusing to overwrite completed final evaluation evidence")
             return
-        existing["campaigns"][identity] = result
+        existing["campaigns"][campaign_id] = result
         _atomic_json(path, existing)
     finally:
         lock.unlink(missing_ok=True)

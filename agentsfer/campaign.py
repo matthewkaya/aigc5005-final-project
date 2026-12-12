@@ -11,7 +11,7 @@ import statistics
 import tempfile
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from agentsfer.card import ModelCardError, ModelCardGenerator
@@ -29,6 +29,24 @@ _CAMPAIGN_ID = re.compile(r"^[A-Za-z0-9_-]+$")
 
 class CampaignError(RuntimeError):
     """Raised when persisted validation campaign evidence is incomplete or inconsistent."""
+
+
+def _safe_card_path(relative_path: Any, root: str | Path) -> Path:
+    if not isinstance(relative_path, str) or "\\" in relative_path:
+        raise CampaignError("Campaign model card path is not a safe relative path")
+    candidate = PurePosixPath(relative_path)
+    if (
+        candidate.is_absolute()
+        or not candidate.parts
+        or candidate.as_posix() != relative_path
+        or any(part in {"", ".", ".."} for part in candidate.parts)
+    ):
+        raise CampaignError("Campaign model card path is not a safe relative path")
+    resolved_root = Path(root).resolve()
+    resolved = resolved_root.joinpath(*candidate.parts).resolve()
+    if not resolved.is_relative_to(resolved_root):
+        raise CampaignError("Campaign model card path escapes its configured directory")
+    return resolved
 
 
 def _canonical_bytes(value: Any) -> bytes:
@@ -56,16 +74,6 @@ def _verify_seal(record: dict[str, Any]) -> None:
 
 def _atomic_write(path: Path, record: dict[str, Any], *, exclusive: bool = False) -> None:
     payload = json.dumps(_seal(record), indent=2, sort_keys=True, allow_nan=False) + "\n"
-    if exclusive:
-        try:
-            descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        except FileExistsError as exc:
-            raise CampaignError(f"Validation campaign already exists: {path.stem}") from exc
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
-        return
     descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     temporary = Path(temporary_name)
     try:
@@ -73,7 +81,13 @@ def _atomic_write(path: Path, record: dict[str, Any], *, exclusive: bool = False
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
-        temporary.replace(path)
+        if exclusive:
+            try:
+                os.link(temporary, path)
+            except FileExistsError as exc:
+                raise CampaignError(f"Validation campaign already exists: {path.stem}") from exc
+        else:
+            temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -195,15 +209,31 @@ class ValidationCampaignStore:
         self._update(campaign_id, update)
 
     def mark_card_complete(
-        self, campaign_id: str, run_id: str, card_path: Path, card_content: str
+        self,
+        campaign_id: str,
+        run_id: str,
+        card_path: Path,
+        card_content: str,
+        *,
+        card_root: str | Path,
     ) -> None:
-        path = Path(card_path).resolve()
+        root = Path(card_root).resolve()
+        resolved = Path(card_path).resolve()
+        try:
+            relative = resolved.relative_to(root).as_posix()
+        except ValueError as exc:
+            raise CampaignError(
+                "Model card path must remain inside its configured directory"
+            ) from exc
+        _safe_card_path(relative, root)
         digest = hashlib.sha256(card_content.encode("utf-8")).hexdigest()
 
         def update(record: dict[str, Any]) -> None:
+            if record["status"] not in {"running", "card_recovery_required"}:
+                raise CampaignError("Cards can only be updated in an incomplete campaign")
             entry = self._find_run(record, run_id)
             entry["card_status"] = "complete"
-            entry["card_path"] = str(path)
+            entry["card_path"] = relative
             entry["card_sha256"] = digest
             entry["card_failure_type"] = None
 
@@ -211,6 +241,8 @@ class ValidationCampaignStore:
 
     def mark_card_failed(self, campaign_id: str, run_id: str, error: BaseException) -> None:
         def update(record: dict[str, Any]) -> None:
+            if record["status"] not in {"running", "card_recovery_required"}:
+                raise CampaignError("Cards can only be updated in an incomplete campaign")
             entry = self._find_run(record, run_id)
             entry["card_status"] = "failed"
             entry["card_failure_type"] = type(error).__name__
@@ -269,7 +301,13 @@ class ValidationCampaignStore:
                 else:
                     card_path = cards.generate(entry["registry_version"])
                 content = Path(card_path).read_text(encoding="utf-8")
-                self.mark_card_complete(campaign_id, entry["run_id"], Path(card_path), content)
+                self.mark_card_complete(
+                    campaign_id,
+                    entry["run_id"],
+                    Path(card_path),
+                    content,
+                    card_root=cards.output_dir,
+                )
             except Exception as exc:
                 self.mark_card_failed(campaign_id, entry["run_id"], exc)
                 raise CampaignError(
@@ -454,8 +492,14 @@ class ValidationCampaignStore:
                     raise CampaignError("Campaign has an incomplete model card")
                 if not isinstance(entry.get("card_path"), str):
                     raise CampaignError("Campaign model card path is missing")
-                card_path = Path(entry["card_path"]).resolve()
-                expected_path = (cards.output_dir / f"{entry['registry_version']}.md").resolve()
+                relative = entry["card_path"]
+                expected_relative = f"{entry['registry_version']}.md"
+                if relative != expected_relative:
+                    raise CampaignError(
+                        "Campaign model card path is not the expected relative path"
+                    )
+                card_path = _safe_card_path(relative, cards.output_dir)
+                expected_path = (cards.output_dir / expected_relative).resolve()
                 try:
                     card_text = card_path.read_text(encoding="utf-8")
                     rendered = cards.render(entry["registry_version"])

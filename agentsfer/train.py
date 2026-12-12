@@ -408,7 +408,11 @@ class TrainingOrchestrator:
                         card_path = self.cards.generate(version)
                         card_content = card_path.read_text(encoding="utf-8")
                         campaign_store.mark_card_complete(
-                            campaign_id, handle.run_id, card_path, card_content
+                            campaign_id,
+                            handle.run_id,
+                            card_path,
+                            card_content,
+                            card_root=self.cards.output_dir,
                         )
                         trained.append(
                             TrainedRun(
@@ -532,8 +536,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     modes.add_argument("--recover-final-report", action="store_true")
     args = parser.parse_args(argv)
     config = load_config(args.config)
+    tracker = ExperimentTracker(config)
+    reports_dir = tracker.results_path.parent
     if args.recover_final_report:
-        report = recover_completed_final_report("reports", config)
+        report = recover_completed_final_report(reports_dir, config)
         print(
             json.dumps(
                 {
@@ -545,10 +551,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
-    tracker = ExperimentTracker(config)
     registry = VersionedModelRegistry(config)
     cards = ModelCardGenerator(config, registry, tracker)
-    reports_dir = tracker.results_path.parent
     if args.recover_cards:
         selection = ValidationCampaignStore(reports_dir).recover_cards(
             args.campaign_id,
