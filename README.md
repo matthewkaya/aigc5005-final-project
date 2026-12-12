@@ -65,11 +65,51 @@ The pinned Python 3.12 wheel metadata was checked for Linux x86_64 and aarch64 (
 
 ## Training and evaluation integration
 
-After Ibrahim's data module and both model adapter providers are available, run one reproducible campaign including its single final evaluation with `python -m agentsfer.train --config configs/base.yaml --campaign-id feasibility-run-01`. `agentsfer.data.load_training_data(config, sampling_seed) -> TrainingData` returns train and validation `DatasetSplit`s, a stable `dataset_fingerprint`, and a zero-argument `load_test() -> DatasetSplit` callback that must not read test rows until called. The orchestrator gives adapters only `TrainingExample(text, label)` values from train and validation. It selects on validation, freezes a model version and run ID, loads that exact artifact through the registry's integrity-verified loader, then invokes the lazy test callback. It rejects registry/model/run mismatches before test access.
+Training is validation-only by default. The data provider returns train and validation `DatasetSplit`s, a stable `dataset_fingerprint`, and a lazy `load_test() -> DatasetSplit` callback. Validation-only execution never calls that callback.
+
+The training command without a mode flag now has the same validation-only behavior. Use `--end-to-end` for a one-command validation and authorized final evaluation.
+
+```bash
+python -m agentsfer.train --config configs/base.yaml --campaign-id development-01 --validation-only
+```
+
+The command trains each configured candidate and seed, records its run, registers the artifact, generates a model card, and writes a frozen selection to `reports/campaigns/development-01.json`. Selection evidence is checked against successful tracker records, the current dataset and configuration fingerprints, all configured candidates and seeds, registry manifests, and cards. A manually supplied selection file is not accepted.
+
+Final evaluation is a separate, explicit operation. It reloads only the pinned train and validation partitions to verify the development fingerprint and split exclusions; it does not fit models or rerun candidate experiments. It verifies the frozen selection against stored evidence, loads the exact selected artifact, verifies its integrity, and then invokes the lazy test loader:
+
+```bash
+python -m agentsfer.train --config configs/base.yaml --campaign-id development-01 --final-evaluation
+```
+
+For a one-command reproducibility run, `--end-to-end` performs validation training and then uses the same frozen-selection and held-out gate:
+
+```bash
+python -m agentsfer.train --config configs/base.yaml --campaign-id feasibility-run-01 --end-to-end
+```
+
+Treat `--final-evaluation` and `--end-to-end` as authorization to access the held-out subset. Do not use them during development or CI. The gate identity is computed before test acquisition from the pinned repository and revision, official test partition, categories, language, fixed sampling seed and policy version, issuer-split policy, and per-category quota. Once acquired, a redacted test-manifest fingerprint is recorded. Evaluation attempts move through `AUTHORIZED`, `IN_PROGRESS`, and a terminal `COMPLETED`, `FAILED_PRE_ACCESS`, or `FAILED_AFTER_ACCESS` state. A failure before the test loader starts can be retried through a new audited attempt; once acquisition begins, the gate fails closed. Completed evidence is not overwritten. `reports/final_evaluations/` holds the identity-keyed attempt ledger and `reports/final.json` holds the final report.
+
+This gate protects one local report directory. It cannot prevent reuse after deletion or relocation of the ledger, on another machine or repository clone, or by intentionally changing identity-defining sampling policy. Its checksums detect accidental corruption; they are not signatures against someone who can rewrite the local evidence. Keep the configured test policy fixed, use one authorized evaluation workspace, and preserve its `reports/final_evaluations/` state. For an interrupted or failed attempt after possible access, preserve the ledger and lock, inspect the recorded identity, stage, and manifest fingerprint without reopening test records, then obtain documented instructor or project-lead review before deciding any next step. Do not delete or reset the gate or describe a later evaluation as the untouched first evaluation. A stale lock or interrupted `IN_PROGRESS` record has no reset or force option.
+
+If a card-generation step fails after an experiment has succeeded and its artifact has been registered, the campaign remains incomplete and cannot be selected. Recover existing cards without retraining with:
+
+```bash
+python -m agentsfer.train --config configs/base.yaml --campaign-id development-01 --recover-cards
+```
+
+Recovery verifies the successful run and registered artifact from campaign, tracker, and registry evidence without reacquiring development or held-out data. It preserves existing valid cards and freezes selection only when every configured candidate and seed has complete evidence. Failed or incomplete training runs do not enter selection; a new validation campaign reruns all configured candidates and seeds.
+
+If evaluation completed and the identity ledger contains its metrics but writing `reports/final.json` failed, restore the report entry from the completed ledger without loading test data or evaluating again:
+
+```bash
+python -m agentsfer.train --config configs/base.yaml --recover-final-report
+```
+
+This command refuses to reset an incomplete or failed evaluation. If an attempt is `IN_PROGRESS`, `FAILED_AFTER_ACCESS`, or has a stale lock, stop and preserve the evidence for manual review; do not retry evaluation or remove the gate state as if the test were untouched.
 
 Ibrahim's `agentsfer.classical.build_adapter(model_id, config) -> TrainingAdapter` provides `majority_class`, `tfidf_logistic_regression`, and `tfidf_linear_svm`. Stebin's `agentsfer.models.pretrained.build_adapter(model_id, config) -> TrainingAdapter` provides `lightweight_huggingface`. Each adapter exposes `model_id`, `artifact_type`, `create_model(seed) -> TextClassifier`, `hyperparameters(seed) -> Mapping`, `model_settings(seed) -> Mapping`, `save_artifacts(model, directory)`, and `deserialize_model(verified_artifact: Path) -> TextClassifier`. Local classical or HF artifacts return `Mapping[str, str | Path]` and use `artifact_type` `classical` or `huggingface`. For large Hub-hosted models, Stebin returns `ExternalHubArtifact(repo_id, revision, files)` with a pinned 40-character commit and each required path's SHA-256 and size, sets `artifact_type` to `huggingface_external`, and implements `resolve_external_artifact(repo_id, revision, files) -> Path`. The resolver targets that exact revision using a cache and selected file patterns; the registry verifies bytes before `deserialize_model`. Weight bytes are not copied into the Git registry. Pretrained base-model and tokenizer IDs/revisions are recorded in hyperparameters or model settings, and the registered fine-tuned artifact version and external revision are linked to each tracked run. The classifier implements the shared `TextClassifier` contract: seeded `fit(training, validation, seed)` and `predict(text) -> Prediction`. Missing providers produce an owner-specific integration error; tests inject synthetic adapters and never download or train project models.
 
-The orchestrator tracks each seed, registers each successful model immutably, writes its model card, compares mean validation Macro F1, and applies the configured effective-tie tolerance (then lower mean validation p95 latency, then model ID). It freezes a representative registry version and run ID as well. `reports/results.csv` indexes runs. The lazy test loader is invoked once per campaign ID, after registry integrity checks and train/validation issuer and document-ID exclusion checks. Final results, validation per-run summaries, error samples, and aggregate mean/std summaries are recorded in `reports/final.json`. A separate campaign ID represents an independent reproducibility/final-evaluation run. Error analysis stores only a short SHA-256 document-ID prefix and actual/predicted labels, never document text or raw IDs.
+The orchestrator selects by mean validation Macro F1, applies the effective-tie tolerance, then uses validation p95 latency and model ID. It freezes the representative registry version and run ID from tracked evidence. `reports/results.csv` indexes runs. The final evaluator loads only that selected model; final metrics do not feed selection. Validation results and error summaries contain labels and short hashed document identifiers, never document text or raw IDs.
 
 ## Metrics
 
