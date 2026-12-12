@@ -1,0 +1,63 @@
+{
+  "campaign_id": "phase25-model-training-01",
+  "configuration_fingerprint": "e3ce52775e1ff045feee24fadfa1741eeabef60b8e43284e33abb7c570f79a86",
+  "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+  "dataset_revision": "0e9f5198e7e09f858834e544f96ec12436fdbb5e",
+  "ended_at_utc": "2026-12-12T20:14:34.702421Z",
+  "external_model_revision": null,
+  "failure_type": null,
+  "final_test_metrics": null,
+  "hyperparameters": {
+    "C": 1.0,
+    "alpha": 1.0,
+    "max_iter": 1000,
+    "random_state": 101,
+    "seed": 101,
+    "solver": "lbfgs",
+    "tfidf": {
+      "analyzer": "word",
+      "lowercase": true,
+      "max_df": 1.0,
+      "max_features": 50000,
+      "min_df": 1,
+      "ngram_range": [
+        1,
+        2
+      ],
+      "norm": "l2",
+      "smooth_idf": true,
+      "strip_accents": "unicode",
+      "sublinear_tf": true,
+      "use_idf": true
+    }
+  },
+  "library_versions": {
+    "PyYAML": "6.0.4",
+    "datasets": "5.2.0",
+    "numpy": "2.5.5",
+    "python": "3.12.15",
+    "scikit-learn": "1.10.0",
+    "torch": "2.9.1+cpu",
+    "transformers": "5.27.0"
+  },
+  "model_name": "tfidf_logistic_regression",
+  "random_seed": 101,
+  "registered_model_version": "v0009",
+  "run_id": "48cb32bf-6682-4bd7-9d35-3ca61c683d1e",
+  "started_at_utc": "2026-12-12T20:14:11.595201Z",
+  "status": "succeeded",
+  "training_duration_seconds": 5.641977482002403,
+  "training_metrics": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "precision_macro": 1.0,
+    "recall_macro": 1.0
+  },
+  "validation_metrics": {
+    "accuracy": 1.0,
+    "latency_per_document_ms": 3.226857399999999,
+    "macro_f1": 1.0,
+    "precision_macro": 1.0,
+    "recall_macro": 1.0
+  }
+}

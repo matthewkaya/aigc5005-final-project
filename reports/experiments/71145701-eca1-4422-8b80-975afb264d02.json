@@ -1,0 +1,52 @@
+{
+  "campaign_id": "phase25-model-training-01",
+  "configuration_fingerprint": "e3ce52775e1ff045feee24fadfa1741eeabef60b8e43284e33abb7c570f79a86",
+  "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+  "dataset_revision": "0e9f5198e7e09f858834e544f96ec12436fdbb5e",
+  "ended_at_utc": "2026-12-12T20:18:52.382334Z",
+  "external_model_revision": null,
+  "failure_type": null,
+  "final_test_metrics": null,
+  "hyperparameters": {
+    "base_model_id": "google/bert_uncased_L-2_H-128_A-2",
+    "base_model_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f",
+    "batch_size": 8,
+    "epochs": 1,
+    "learning_rate": 5e-05,
+    "max_characters": 20000,
+    "max_length": 128,
+    "model_license": "Apache-2.0",
+    "seed": 17,
+    "tokenizer_id": "google/bert_uncased_L-2_H-128_A-2",
+    "tokenizer_revision": "30b0a37ccaaa32f332884b96992754e246e48c5f"
+  },
+  "library_versions": {
+    "PyYAML": "6.0.4",
+    "datasets": "5.2.0",
+    "numpy": "2.5.5",
+    "python": "3.12.15",
+    "scikit-learn": "1.10.0",
+    "torch": "2.9.1+cpu",
+    "transformers": "5.27.0"
+  },
+  "model_name": "lightweight_huggingface",
+  "random_seed": 17,
+  "registered_model_version": "v0016",
+  "run_id": "71145701-eca1-4422-8b80-975afb264d02",
+  "started_at_utc": "2026-12-12T20:16:46.004692Z",
+  "status": "succeeded",
+  "training_duration_seconds": 92.85734029000014,
+  "training_metrics": {
+    "accuracy": 0.9995,
+    "macro_f1": 0.9994997764428597,
+    "precision_macro": 0.9995011084511431,
+    "recall_macro": 0.9995
+  },
+  "validation_metrics": {
+    "accuracy": 0.9991666666666666,
+    "latency_per_document_ms": 6.2747929,
+    "macro_f1": 0.9991666574073045,
+    "precision_macro": 0.9991721854304636,
+    "recall_macro": 0.9991666666666666
+  }
+}

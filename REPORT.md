@@ -1,10 +1,10 @@
 # Agentsfer Business Document Classification: technical report
 
-> **Status:** The foundation, data pipeline, classical and pretrained adapters, registry/tracking integration, predictor, and Gradio application are implemented. Earlier project documentation reports development acquisition and quality assessment, fifteen classical validation runs, a title-masked ablation, and confidence/challenging-correct-case analysis. The original run records, sampled-data manifest, and analysis outputs are unavailable in this checkout, so these historical results have not been independently verified or integrated into the unified campaign tracker. Pretrained project experiments, a unified validation campaign and frozen selection, production model registration, CPU benchmarking, final held-out evaluation, and deployment remain pending. See the [Phase 23 evidence inventory](reports/classical-evidence/README.md).
+> **Status:** The configured validation campaign completed 20 runs across four candidates and five seeds. Its checksummed evidence selected TF-IDF Linear SVM, registry version `v0015`, for the development prototype. The selected and comparison artifacts are preserved locally outside Git; run metadata, checksums, campaign evidence, and cards are included in this repository. The held-out evaluation, production registration, and deployment remain pending. Ibrahim Gebrel’s earlier classical experiment records are still unavailable and unverified; these new runs are independent reproductions, not verification of those historical records. See the [Phase 23 evidence inventory](reports/classical-evidence/README.md) and [campaign comparison evidence](reports/model_comparison.json).
 
 ## Summary
 
-This capstone feasibility prototype classifies extracted English business-document text into eight categories and suggests a label for human review. It is one proposed component of Agentsfer's AI Second Brain, not a complete routing product. The dataset is synthetic. Reported classical validation results are unusually high and remain subject to source/template similarity and synthetic-generation limitations. There is not yet a unified project selection, a final held-out result, or a measured CPU latency result, so no feasibility verdict is assigned.
+This capstone feasibility prototype classifies extracted English business-document text into eight categories and suggests a label for human review. It is one proposed component of Agentsfer's AI Second Brain, not a complete routing product. The dataset is synthetic. Reported classical validation results are unusually high and remain subject to source/template similarity and synthetic-generation limitations. A validation-based project candidate is frozen and CPU batch-one latency was measured by the campaign. There is no final held-out result, so no overall feasibility verdict is assigned.
 
 ## Problem and capstone link
 
@@ -22,37 +22,80 @@ The pinned dataset card lists 13 document-type configurations, of which the proj
 
 ## Approach and evaluation methodology
 
-The permitted model input is English `file_content` only. The pipeline preserves official issuer-held-out partitions and uses sampling seed 42 with quotas of 750 training, 150 validation, and 100 planned test documents per category. The compared candidates are majority class, TF-IDF + Logistic Regression, TF-IDF + Linear SVM, and a lightweight Hugging Face model. Macro F1 is the primary selection metric. Repeated training seeds are 17, 42, 73, 101, and 2025; they are repeated fits on one fixed development split, not independent data resampling. Differences of at most 0.01 are effective ties, followed by lower validation p95 latency and stable model-ID tie-breaking.
+The model input is English `file_content` only. The reproduced development split has 6,000 training and 1,200 validation documents, eight categories, and fingerprint `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84`. The five training seeds (17, 42, 73, 101, 2025) are repeated fits on this same fixed split, not independent data resampling. The campaign used the pinned dataset revision and the configured candidate hyperparameters. It invoked only the training and validation loader; the lazy held-out loader was not invoked.
 
-The implemented campaign checks candidate/seed run evidence, data and configuration fingerprints, registry integrity, and model cards before freezing a selected model version and run ID. The final evaluator verifies that selection and the registered artifact before lazy held-out acquisition. Final metrics are not used for model selection. The full project campaign has not yet generated an integrated frozen selection.
+Macro F1 is the selection metric. Differences of at most 0.01 are effective ties, resolved by the lower mean validation CPU batch-one p95 latency and then stable model ID. The campaign verifies all candidate/seed records, data and configuration fingerprints, artifact manifests, and model cards before freezing a selected run. The selection is validation-only; final metrics were not used.
 
-The proposed pass criteria remain mean validation Macro F1 ≥0.85 across five seeds, final held-out Macro F1 ≥0.85, CPU batch-one p95 below 5 seconds per document, passing split/leakage controls, and review of at least ten actual validation errors with at least two evidence-backed findings. These criteria are not revised to match observed scores. The validation criterion has partial reported evidence; the final-test and latency criteria are unmeasured. The error-count criterion is unmet for the two TF-IDF models because their reported validation predictions contain no errors.
+## Phase 25–26 reproduced candidate campaign
 
-The planned final report includes accuracy, macro precision/recall/F1, per-class metrics, confusion matrices, seed means and standard deviations, CPU batch-one p50/p95 latency including tokenization/inference, and model load time separately. The existing classical validation summaries are reported below; supporting run-level evidence is outside Git and has not been reconciled with unified tracker/campaign records. Therefore, the summaries are not independently reproduced by the current repository's project campaign.
+Campaign `phase25-model-training-01` completed on source revision `6deea2b8485e3e390dc8c6f6d988ac309f353d2d`. The campaign record is sealed with SHA-256 `ca9f7158c1656d314b4a4ab47228885db1d90d6bf186176d118538b83ffa597c`; it verified 20 successful tracker records, 20 registry artifacts, and 20 complete model cards. Full run IDs, seeds, hyperparameters, metrics, per-file hashes, artifact sizes, error-pair counts, and environment versions are in [reports/model_comparison.json](reports/model_comparison.json), [reports/campaigns/phase25-model-training-01.json](reports/campaigns/phase25-model-training-01.json), [reports/experiments/](reports/experiments/), [reports/results.csv](reports/results.csv), and [registry/model_cards/](registry/model_cards/).
 
-The TF-IDF models had zero observed validation errors. Accordingly, no incorrect examples are relabeled as errors for analysis: DATA.md records ten challenging correct cases per model and masking-related score changes. The original scope target of reviewing ten actual validation errors is not met for those models. Two evidence-backed observations are reported in DATA.md, and the team's review of the analysis remains pending.
+The initial `python -m agentsfer.train` invocation encountered a duplicate-module class-identity error before training started. The same existing `main()` workflow was then run through the canonical imported module. After the campaign, the loader was narrowly updated to normalize an API-compatible `TrainingData` object through its validated contract; a synthetic regression test covers this entry-point case. This post-campaign correction does not change the code revision or behavior used for the recorded experiments.
 
-## Classical development results
+The validation CPU latency is the measured batch-one p95 for each run over the validation examples, including the model prediction path implemented by the evaluator. Training duration is wall-clock fit time. Mean and standard deviation below are across the five seeds (sample standard deviation). Artifact sizes describe the saved local candidate bundles; no model binaries are committed.
 
-The baseline is majority-class prediction. The table reports the existing five-seed summaries on the same fixed development split. It is not the result of a unified candidate campaign. Precision/recall details and CPU latency were not supplied in the reported summaries and are left pending.
+### Candidate comparison
 
-| Model | Training seeds | Validation accuracy mean ± SD | Validation Macro F1 mean ± SD | Macro precision | Macro recall | CPU p50/p95 (ms/document) | Load time (s) | Final test Macro F1 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Majority class | 5 | 0.1250 ± 0.0000 | 0.0278 ± 0.0000 | Pending | Pending | Pending | Pending | Not measured |
-| TF-IDF + Logistic Regression | 5 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | Pending | Pending | Pending | Pending | Not measured |
-| TF-IDF + Linear SVM | 5 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | Pending | Pending | Pending | Pending | Not measured |
-| Lightweight Hugging Face | Not trained | Not measured | Not measured | Not measured | Not measured | Pending | Pending | Not measured |
+| Candidate | Accuracy mean ± SD | Macro precision mean ± SD | Macro recall mean ± SD | Macro F1 mean ± SD | CPU p95 ms mean ± SD | Fit seconds mean ± SD | Mean artifact size | Validation errors across runs | Complexity |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Majority class | 0.1250 ± 0.0000 | 0.0156 ± 0.0000 | 0.1250 ± 0.0000 | 0.0278 ± 0.0000 | 0.0053 ± 0.0016 | 0.002 ± 0.001 | 211 bytes | 5250 | 8 empirical class scores |
+| TF-IDF + Logistic Regression | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 3.8974 ± 0.7455 | 5.874 ± 0.534 | 3,385,721 bytes | 0 | 50,000 TF-IDF features; 400,008 classifier coefficients/intercepts |
+| TF-IDF + Linear SVM | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 3.4026 ± 0.2568 | 3.087 ± 0.141 | 2,643,462 bytes | 0 | 50,000 TF-IDF features; 400,008 classifier coefficients/intercepts |
+| Lightweight Hugging Face (2-layer BERT) | 0.9995 ± 0.0005 | 0.9995 ± 0.0005 | 0.9995 ± 0.0005 | 0.9995 ± 0.0005 | 5.8699 ± 0.3215 | 87.385 ± 3.533 | 18,265,577 bytes | 3 | 4,386,952 parameters |
 
-The classical model results used training seeds 17, 42, 73, 101, and 2025. The title-masked ablation used the frozen seed-42 classifiers and reported 100% validation accuracy and Macro F1 for both TF-IDF models under header and full-text category phrase masking. DATA.md contains the conditions, masking statistics, confidence summaries, challenging-correct-case findings, and limitations. The Linear SVM's softmax-transformed decision scores are **uncalibrated scores, not probabilities**. Logistic regression outputs are model probabilities without additional calibration.
+The 0.01 tie band includes the two TF-IDF models and BERT. TF-IDF Linear SVM was selected because its mean Macro F1 ties Logistic Regression at 1.0000 and its mean validation p95 is lower (3.403 ms versus 3.897 ms); BERT is also within the tie band but has a higher mean p95 (5.870 ms). The SVM artifact is smaller on average than Logistic Regression’s (2.64 MB versus 3.39 MB), and much smaller than BERT’s (18.27 MB). The campaign froze `tfidf_linear_svm`, version `v0015`, run `a81ba79d-eaea-4b2a-aac8-c5f837afd048`. This is a frozen development selection, not production registration or authorization to inspect the held-out partition.
 
-Perfect validation results on this synthetic subset do not demonstrate real-world generalization. Repeated synthetic patterns, nearest-neighbor similarity, shared source attributes, and other lexical shortcuts remain plausible. Final feasibility status is **pending** measured unified validation, CPU latency, and final held-out evidence.
+### Individual validation runs
+
+Each row is one actual completed run. The machine-readable comparison file contains the exact values and provenance fields; this table rounds metrics to six decimals, durations to milliseconds, and latency to microseconds.
+
+| Candidate | Seed | Accuracy | Macro precision | Macro recall | Macro F1 | Fit seconds | CPU p95 ms/document | Version |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Majority class | 17 | 0.125000 | 0.015625 | 0.125000 | 0.027778 | 0.001 | 0.006 | v0001 |
+| Majority class | 42 | 0.125000 | 0.015625 | 0.125000 | 0.027778 | 0.001 | 0.007 | v0002 |
+| Majority class | 73 | 0.125000 | 0.015625 | 0.125000 | 0.027778 | 0.004 | 0.007 | v0003 |
+| Majority class | 101 | 0.125000 | 0.015625 | 0.125000 | 0.027778 | 0.001 | 0.004 | v0004 |
+| Majority class | 2025 | 0.125000 | 0.015625 | 0.125000 | 0.027778 | 0.001 | 0.004 | v0005 |
+| TF-IDF + Logistic Regression | 17 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 6.341 | 4.098 | v0006 |
+| TF-IDF + Logistic Regression | 42 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 6.536 | 3.044 | v0007 |
+| TF-IDF + Logistic Regression | 73 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 5.304 | 4.306 | v0008 |
+| TF-IDF + Logistic Regression | 101 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 5.642 | 3.227 | v0009 |
+| TF-IDF + Logistic Regression | 2025 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 5.548 | 4.812 | v0010 |
+| TF-IDF + Linear SVM | 17 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 3.019 | 3.503 | v0011 |
+| TF-IDF + Linear SVM | 42 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 3.035 | 3.729 | v0012 |
+| TF-IDF + Linear SVM | 73 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 2.979 | 3.171 | v0013 |
+| TF-IDF + Linear SVM | 101 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 3.332 | 3.499 | v0014 |
+| TF-IDF + Linear SVM | 2025 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 3.072 | 3.112 | v0015 |
+| Lightweight Hugging Face (2-layer BERT) | 17 | 0.999167 | 0.999172 | 0.999167 | 0.999167 | 92.857 | 6.275 | v0016 |
+| Lightweight Hugging Face (2-layer BERT) | 42 | 0.999167 | 0.999172 | 0.999167 | 0.999167 | 89.002 | 5.787 | v0017 |
+| Lightweight Hugging Face (2-layer BERT) | 73 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 85.408 | 5.422 | v0018 |
+| Lightweight Hugging Face (2-layer BERT) | 101 | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 85.268 | 6.064 | v0019 |
+| Lightweight Hugging Face (2-layer BERT) | 2025 | 0.999167 | 0.999172 | 0.999167 | 0.999167 | 84.391 | 5.802 | v0020 |
+
+### Error and challenging-correct-case analysis
+
+- The majority baseline produced 5,250 error run instances: in each seed it predicts `credit_note`, so every one of the 150 examples in each of the seven other categories is incorrect. Repeated examples across seeds are counted again; these are not 5,250 distinct documents.
+- Logistic Regression and Linear SVM had zero errors across all five validation runs. The ten smallest-margin correct examples per seed show a recurring invoice/quote boundary: 40 of 50 Logistic Regression run instances and 35 of 50 SVM run instances had those two labels as the true/runner-up pair. These are correctly classified examples, not misclassifications.
+- BERT produced three errors across five runs: one `invoice` → `shipping_order`, one `shipping_order` → `packing_slip`, and one `shipping_order` → `work_order`. Its challenging correct examples most often paired `invoice` with `credit_note` as the runner-up (48 of 50 run instances combined in the two directions).
+
+These results support two findings: (1) the two TF-IDF models fit this fixed synthetic development split perfectly, while their smallest score margins repeatedly occur between invoice and quote; (2) the pretrained model made few but recurring shipping-order confusions and was slower and larger than the selected SVM. The challenge counts repeat documents across seeds and retain no document IDs or text. The project criterion to review at least ten actual errors as representative examples is not fully satisfied by aggregate pair counts; no text examples are preserved in the evidence. The zero-error models are not assigned fabricated errors.
+
+### Scores, historical comparison, and limitations
+
+The newly reproduced majority and TF-IDF means match the numbers in the earlier classical documentation (majority accuracy 0.125 and Macro F1 0.0278; both TF-IDF models accuracy and Macro F1 1.0000). The older run-level records, original code revision, and associated title-masking/confidence analysis remain unavailable; numerical agreement does not verify those historical experiments. The current campaign did not repeat the title-masking ablation.
+
+Logistic Regression `predict_proba` values have no additional calibration. Linear SVM scores are softmax-normalized decision scores, not calibrated probabilities. BERT softmax scores have no post-training calibration. None should be presented as reliable real-world confidence probabilities.
+
+The original criteria remain unchanged: mean validation Macro F1 ≥0.85, final held-out Macro F1 ≥0.85, CPU batch-one p95 below 5 seconds per document, split/leakage safeguards, and review of at least ten actual incorrect predictions with two evidence-backed findings. The non-baseline candidates pass the validation Macro F1 target, and observed campaign validation latency is far below the latency limit. Development split controls were verified in Phase 24. The actual-error review criterion remains incomplete for representative non-baseline error analysis, and the held-out criterion is unmeasured. Perfect performance on this synthetic subset does not establish generalization to real commercial documents, unseen issuers, or unseen templates; no overall feasibility verdict is assigned.
+
+BERT used `google/bert_uncased_L-2_H-128_A-2` and tokenizer at pinned revision `30b0a37ccaaa32f332884b96992754e246e48c5f`. Software versions and hyperparameters are recorded in the run-level evidence. All 20 verified model bundles remain in the local external registry directory configured for this workspace; registry binaries are intentionally excluded from Git. To access these bundles in the same workspace, retain the configured `AGENTSFER__REGISTRY__DIRECTORY` value. The checked-in cards, run records, and checksums do not substitute for the actual artifact bytes.
 
 ## Implementation and experiment status
 
-- **Completed:** typed interfaces/configuration; pinned dataset loading and deterministic development sampling; text-only feature preparation; three classical adapters and a lightweight pretrained adapter implementation; experiment tracking; immutable versioned registry; model cards; campaign/frozen-selection verification; held-out test gate; integrity-verified predictor; Gradio app; and offline synthetic integration tests.
-- **Classical evidence:** 15 validation run summaries, title-masked ablation, and confidence/challenging-case analysis are documented. The run-level files remain outside the repository and have not been imported into `reports/experiments/`, `reports/results.csv`, or `reports/campaigns/` as a complete unified campaign. This phase did not rerun or alter those experiment records.
-- **Pending experiments and evidence:** run the configured candidates and seeds through the unified validation workflow; train and evaluate the pretrained adapter; integrate verified actual run evidence without duplicate or overwrite; freeze the validation-based project selection; register the selected production model and card; measure CPU inference; acquire and evaluate the reserved test set once; and complete the corresponding final report.
-- **Pending deployment:** the Gradio application is implemented, but no trusted production model version is available in the repository, no local live-startup evidence has been recorded, and no Hugging Face Space has been created.
+- **Completed:** data reproducibility; configured 20-run validation campaign; all four candidates across five seeds; checksummed tracker and registry evidence; model cards; validation-based frozen selection; and CPU batch-one validation latency measurement.
+- **Historical classical evidence:** Ibrahim’s earlier 15-run summaries and associated masking/confidence analysis remain reported but unverified because original run records are unavailable. The new classical runs are independently reproduced records.
+- **Pending:** one separately authorized held-out evaluation, final report and feasibility verdict; production model registration; application startup/deployment validation; and any real-document or issuer/template generalization study.
+- **Deployment:** the Gradio application is implemented but not deployed. No production model is registered, no `reports/app_check.txt` startup evidence exists, and no Hugging Face Space has been created.
 
 ## Deployment
 
@@ -65,15 +108,15 @@ Perfect validation results on this synthetic subset do not demonstrate real-worl
 | English quota shortfall or Hub HTTP 429 | Development quotas passed; held-out test is unacquired. | Use pinned data and bounded retry; report any held-out quota shortfall without changing targets. | Ibrahim |
 | Template/source-record similarity | Development checks found no sampled issuer, ID, or exact-text overlap; near-duplicate and source/template assessments show residual similarity and shared attributes. | Keep audit metadata out of features, review challenging examples, and limit claims to the synthetic subset. | Ibrahim |
 | Synthetic-data domain gap and privacy-shaped fields | Publisher describes generated data based on sample databases; this does not establish operational validity or privacy safety. | Use only for academic feasibility and human review. Prohibit confidential uploads; real use requires an approved de-identified pilot. | Team |
-| Model quality or latency target miss | Majority validation Macro F1 is below target; TF-IDF summaries are perfect on validation; pretrained, unified selection, final test, and latency evidence are pending. | Report results and limitations separately; exclude test results from tuning. | Team |
+| Synthetic-domain generalization | TF-IDF models are perfect and BERT is near-perfect on the fixed synthetic validation split; these results do not establish real-business performance. | Preserve the held-out gate and report the synthetic-data, issuer, and template limitations. | Team |
 | Hosting or artifact readiness | App code exists, but no project model is registered or deployed; host eligibility is unverified. | Produce reviewed model evidence and local startup check before deciding on a public Space; retain the documented local fallback. | Stebin |
 
 ## Plan for the capstone
 
 1. **Ibrahim's completed contributions:** pinned development acquisition, quota checks, deterministic sampling, leakage assessments, text features, classical models, and DATA.md. Held-out test acquisition remains deferred.
-2. **Stebin's implemented contributions:** pretrained adapter, versioned prediction interface, Gradio app, and deployment configuration. Pretrained project experiments and deployment validation remain pending.
-3. **Integration and evaluation:** offline tests cover synthetic adapter discovery and a classical model round trip through tracked artifact registration, integrity-verified loading, and the app interface. The project still needs a unified campaign, frozen selection, and the one authorized held-out evaluation.
-4. **Team results work:** integrate only verifiable existing run evidence, review the documented title-masked/challenging-correct-case findings, complete pretrained and CPU latency evidence, and determine the feasibility verdict from measured results.
+2. **Stebin's implemented contributions:** pretrained adapter, versioned prediction interface, Gradio app, and deployment configuration. The configured pretrained candidate was trained in the Phase 25–26 validation campaign; deployment validation remains pending.
+3. **Integration and evaluation:** the unified campaign, tracker records, registry checks, model cards, and frozen development selection are complete. One separately authorized held-out evaluation and final feasibility report remain pending.
+4. **Team results work:** review the reproduced run evidence and documented historical limitations, preserve the held-out gate, and assess real-world domain limitations without tuning on the held-out set.
 
 ## Team and sources
 
