@@ -1,144 +1,201 @@
-# Agentsfer document routing capstone
+# Agentsfer Business Document Classification
 
-An academic feasibility prototype for local business-document classification. The system consumes extracted English text and predicts one of eight operational document types. It does not perform OCR or automatically route files.
+**AIGC5005 Capstone Feasibility Prototype**
 
-## Scope and status
+Agentsfer classifies extracted English text into one of eight business-document categories and returns a suggestion for human review. It does not perform OCR, parse PDFs, or automatically route or act on documents. The prototype uses a public synthetic dataset; its reported validation results are not evidence of performance on real business documents.
 
-See [SCOPE.md](SCOPE.md) for the approved data scope, risks, targets, and team ownership. The dataset is pinned to `AyoubChLin/Company-document-dataset-v2` revision `0e9f5198e7e09f858834e544f96ec12436fdbb5e`, with English-only target quotas of 6,000 train, 1,200 validation, and 800 test records. The official issuer-held-out splits are preserved; test data is reserved for final evaluation. The full subset, models, and public Space have **not** been created yet.
+## Project status
 
-The pinned Hub metadata lists 13 document-type configurations and 32 columns for document-text configurations. In a bounded sample of 800 selected-category records per train and validation split, all sampled text fields were non-empty; no duplicate IDs or exact duplicate texts were found within either sample, and sampled issuers did not overlap. Train sample language counts were 502 English/298 French; validation was 771 English/29 French. These are sample observations only, not corpus-wide measurements.
+- **Implemented:** typed configuration and shared contracts; pinned dataset acquisition and development sampling; feature preparation; majority and TF-IDF classifiers; a lightweight Hugging Face adapter; experiment tracking; immutable, checksummed model registry; model-card and campaign handling; validation-based selection; held-out evaluation gate; integrity-checked predictor; and Gradio application.
+- **Development evidence completed:** a balanced 6,000-record training and 1,200-record validation subset; development quality and leakage assessments; 15 reported classical validation runs; title-masked ablation; and confidence/challenging-correct-case analysis. Run-level experiment evidence remains outside this repository and has not been integrated into the unified campaign tracker.
+- **Pending:** a unified validation campaign over all configured candidates and seeds, pretrained project experiments, frozen project model selection, production model registration, CPU latency benchmarking, one authorized final held-out evaluation, and application deployment. The planned 800-record test subset has not been acquired.
 
-## Project structure
+See [SCOPE.md](SCOPE.md) for the feasibility question and criteria, [DATA.md](DATA.md) for data evidence and limits, and [REPORT.md](REPORT.md) for the reported classical results and pending work.
+
+The proposed pass thresholds remain a five-seed mean validation Macro F1 of at least 0.85, final held-out Macro F1 of at least 0.85, and CPU batch-one p95 below 5 seconds per document, together with the scope's data/leakage and error-analysis criteria. Classical validation summaries exist, but the unified candidate campaign, final test, and CPU benchmark are pending; the feasibility decision is therefore still open.
+
+## Repository structure
 
 ```text
+.github/workflows/ci.yml       CI checks for pull requests, main, and manual runs
 agentsfer/
-    __init__.py
-    contracts.py
-    models/
-        __init__.py
-        pretrained.py
-    predictor.py
-configs/
-    base.yaml
-tests/
-registry/       # versioned model artifacts, metadata, and model cards
-reports/        # tracked reports and aggregate results; no raw documents
-app.py          # Gradio entry point; loads the selected registry version
+  campaign.py                  Validation campaign evidence and frozen selection
+  card.py                      Registry-backed model cards
+  classical.py                 Majority, TF-IDF logistic regression, and linear SVM
+  config.py                    Typed YAML and environment configuration
+  contracts.py                 Shared data, model, and prediction contracts
+  data.py                      Pinned acquisition, sampling, validation, and leakage checks
+  evaluate.py                  Validation/final metrics and held-out evaluation gate
+  features.py                  Text-only feature preparation
+  tracking.py                  Experiment records and results.csv
+  registry.py                  Immutable artifact bundles and integrity verification
+  predictor.py                 Explicit-version model loading and prediction
+  train.py                     Validation, recovery, and final-evaluation CLI
+  models/pretrained.py         Lightweight Hugging Face training/inference adapter
+app.py                         Gradio application entry point
+configs/base.yaml              Dataset, candidate, evaluation, tracking, and registry settings
+tests/                         Offline synthetic and integration tests
+registry/                       Runtime model versions and model_cards/ (none committed)
+reports/                        Runtime experiments/, campaigns/, final_evaluations/,
+                                results.csv, and final.json (no raw records)
+README.md, SCOPE.md, DATA.md, REPORT.md
+environment.yml, requirements*.txt, pyproject.toml
 ```
 
-## Environment
+Runtime evidence and model bundles are generated under the configured directories. Review them before adding any artifact to Git; raw data, document text, local caches, and credentials must not be committed.
 
-Create the pinned Python 3.12.15 Conda environment:
+## Environment and dependencies
+
+The project environment is Python 3.12.15. Create it with the pinned environment definition, which installs `requirements-dev.txt` and its runtime requirements:
 
 ```bash
 conda env create -f environment.yml
 conda activate agentsfer
+python -m pip check
 ```
 
-Run the shared-contract checks and lint:
+For an already-created `agentsfer` environment that needs the project dependencies, use:
 
 ```bash
-pytest
-ruff check .
+python -m pip install -r requirements-dev.txt
 ```
 
-For validation-only development, run the local quality checks above. The test
-suite uses synthetic records and injected adapters, so it does not download
-datasets, train project models, read held-out test data, or call paid services.
-The training command (`python -m agentsfer.train`) is not a validation-only
-command: it loads the configured training data and adapters and runs final
-evaluation on the reserved test split. Do not use it during development or CI.
-
-Runtime Python packages are pinned in `requirements.txt`; development tools are pinned in `requirements-dev.txt`. `environment.yml` pins Python and pip from conda-forge. PyTorch is pinned to the official CPU wheel index so the environment does not install CUDA dependencies.
-
-The pinned Python 3.12 wheel metadata was checked for Linux x86_64 and aarch64 (glibc 2.28+), Windows x86_64, and macOS arm64 12+. On Linux and Windows the requirement selects `torch==2.9.1+cpu`; macOS arm64 selects the standard PyPI `torch==2.9.1` wheel and must use CPU inference. PyPI/PyTorch wheel listings support those combinations, but cross-platform installations were not run; only the project's Python 3.12.15 Linux x86_64 Conda environment has been validated. macOS Intel, Windows ARM64, older Linux glibc, and other Python versions are unsupported/unverified.
+Runtime and development package versions are pinned in `requirements.txt` and `requirements-dev.txt`. PyTorch uses CPU wheels for the supported Linux and Windows Python 3.12 architectures and the CPU-capable PyPI wheel on macOS arm64. Only the existing Python 3.12.15 Linux x86_64 Conda environment has been validated; other listed platforms are based on wheel metadata, not project test runs.
 
 ## Configuration
 
-`agentsfer.config.load_config()` loads the typed settings from `configs/base.yaml` and validates the pinned dataset revision, eight official categories, positive per-split quotas, text-only model inputs, issuer-held-out split policy, reserved test set, privacy settings, and evaluation limits. The loader raises `ConfigurationError` with the relevant configuration path when a value is invalid. Configuration values can be overridden without editing YAML using `AGENTSFER__SECTION__KEY` environment variables; nested mapping keys add another `__`, and list values are comma-separated. For example, `AGENTSFER__PROJECT__RANDOM_SEED=73` and `AGENTSFER__DATASET__TARGET_ROWS_PER_CATEGORY__TRAIN=700`. No credential or secret settings are defined.
-
-`agentsfer.tracking.ExperimentTracker` stores one JSON record per run and refreshes `reports/results.csv`. It records aggregate training/validation metrics, run state, timing, seeds, and data/config fingerprints; it rejects sensitive metadata keys and text-like values and stores only exception types for failures. Test metrics require an explicit final-selection flag. Run identifiers and metadata exclude document text, personal information, credentials, and other user-derived payloads.
-
-`agentsfer.registry.VersionedModelRegistry` writes immutable sequential versions under `registry/` as `v0001`, `v0002`, and so on. Classical single-file artifacts and multi-file Hugging Face bundles are supported. Every bundle has JSON metadata and a SHA-256 manifest; `load_verified(version, deserializer)` verifies every file before invoking the deserializer. The version directory is marked read-only after it is renamed into place, because macOS refuses to rename a directory that is already read-only. Model loads require explicit version selection. The default 90 MiB limit applies to local Git-tracked bundles, leaving headroom below GitHub's per-file limit; this is suitable for the planned classical artifacts but may exclude larger local models. Large Hugging Face models use `register_external_huggingface()` with an immutable Hub commit and expected per-file SHA-256/size metadata; `load_external_verified()` verifies resolved bytes before deserialization. Registry storage is enabled in `configs/base.yaml`, and `.gitignore` permits supported model artifact extensions under `registry/`. Registered artifacts are reviewed before Git tracking.
-
-`agentsfer.card.ModelCardGenerator` creates `registry/model_cards/vNNNN.md` from checksum-verified registry metadata and the matching successful JSON experiment record. Cards include intended use, model, data, results, and limits; absent results are labeled “Not recorded.” Existing cards are never replaced, and the versioned registry files remain unchanged.
-
-## Training and evaluation integration
-
-Training is validation-only by default. The data provider returns train and validation `DatasetSplit`s, a stable `dataset_fingerprint`, and a lazy `load_test() -> DatasetSplit` callback. Validation-only execution never calls that callback.
-
-The training command without a mode flag now has the same validation-only behavior. Use `--end-to-end` for a one-command validation and authorized final evaluation.
+`configs/base.yaml` is loaded and validated by `agentsfer.config.load_config`. Overrides use `AGENTSFER__SECTION__KEY` environment variables; nested fields add another `__`, and list values are comma-separated. For example:
 
 ```bash
-python -m agentsfer.train --config configs/base.yaml --campaign-id development-01 --validation-only
+AGENTSFER__PROJECT__RANDOM_SEED=73
+AGENTSFER__DATASET__TARGET_ROWS_PER_CATEGORY__TRAIN=750
 ```
 
-The command trains each configured candidate and seed, records its run, registers the artifact, generates a model card, and writes a frozen selection to `reports/campaigns/development-01.json`. Selection evidence is checked against successful tracker records, the current dataset and configuration fingerprints, all configured candidates and seeds, registry manifests, and cards. A manually supplied selection file is not accepted.
+The checked-in configuration pins dataset repository/revision, the eight categories, English filtering, per-category quotas, training seed policy, candidate models, the Macro F1 selection metric and tolerance, CPU latency criteria, tracker directory, and registry/model-card directories. Application settings are `AGENTSFER_CONFIG`, `AGENTSFER_MODEL_VERSION`, and `AGENTSFER_REGISTRY_DIRECTORY`. The predictor requires an explicit saved model version and does not guess a default.
 
-Final evaluation is a separate, explicit operation. It reloads only the pinned train and validation partitions to verify the development fingerprint and split exclusions; it does not fit models or rerun candidate experiments. It verifies the frozen selection against stored evidence, loads the exact selected artifact, verifies its integrity, and then invokes the lazy test loader:
+## Dataset acquisition and development training
+
+The selected source is [`AyoubChLin/Company-document-dataset-v2`](https://huggingface.co/datasets/AyoubChLin/Company-document-dataset-v2), pinned at `0e9f5198e7e09f858834e544f96ec12436fdbb5e`. The completed development subset contains 6,000 training and 1,200 validation records: 750 and 150 per category, respectively. Its documented fingerprint is `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84`. See [DATA.md](DATA.md) for acquisition evidence, publisher-declared licensing, source-license limitations, and quality assessments.
+
+The validation-only command is the project training workflow. If the pinned development cache is absent, it may access the Hub to acquire training and validation partitions. It never calls the lazy held-out test loader:
 
 ```bash
-python -m agentsfer.train --config configs/base.yaml --campaign-id development-01 --final-evaluation
+python -m agentsfer.train \
+  --config configs/base.yaml \
+  --campaign-id development-01 \
+  --validation-only
 ```
 
-For a one-command reproducibility run, `--end-to-end` performs validation training and then uses the same frozen-selection and held-out gate:
+This executes the configured candidate/seed comparisons, records runs, registers successful artifacts, generates model cards, and freezes a selection only after evidence checks pass. The selection uses mean validation Macro F1, applies `effective_tie_delta`, then uses validation p95 latency and deterministic model-ID tie-breaking. A frozen selection is checked against the campaign, tracker, dataset/configuration fingerprints, candidate/seed records, registry checksums, and model cards. The 15 classical results summarized in the report are existing development evidence; they are not a completed unified campaign or a frozen selection for final evaluation.
+
+### Card and report recovery
+
+If a trained run and registered artifact are valid but card generation failed, regenerate/recover cards and complete the campaign without retraining:
 
 ```bash
-python -m agentsfer.train --config configs/base.yaml --campaign-id feasibility-run-01 --end-to-end
+python -m agentsfer.train \
+  --config configs/base.yaml \
+  --campaign-id development-01 \
+  --recover-cards
 ```
 
-Treat `--final-evaluation` and `--end-to-end` as authorization to access the held-out subset. Do not use them during development or CI. The gate identity is computed before test acquisition from the pinned repository and revision, official test partition, categories, language, fixed sampling seed and policy version, issuer-split policy, and per-category quota. Once acquired, a redacted test-manifest fingerprint is recorded. Evaluation attempts move through `AUTHORIZED`, `IN_PROGRESS`, and a terminal `COMPLETED`, `FAILED_PRE_ACCESS`, or `FAILED_AFTER_ACCESS` state. A failure before the test loader starts can be retried through a new audited attempt; once acquisition begins, the gate fails closed. Completed evidence is not overwritten. `reports/final_evaluations/` holds the identity-keyed attempt ledger. `reports/final.json` remains keyed by campaign ID and includes all candidate/seed validation metrics, the frozen selection, and the relative campaign path and checksum.
-
-The data loader checks normalized exact-text hashes across train, validation, and held-out records before returning the held-out split to prediction. This detects exact duplicates despite different document IDs or issuers. It does not detect near duplicates or prove source/template independence; see `DATA.md` for the existing assessment and limits.
-
-This gate protects one local report directory. It cannot prevent reuse after deletion or relocation of the ledger, on another machine or repository clone, or by intentionally changing identity-defining sampling policy. Its checksums detect accidental corruption; they are not signatures against someone who can rewrite the local evidence. Keep the configured test policy fixed, use one authorized evaluation workspace, and preserve its `reports/final_evaluations/` state. For an interrupted or failed attempt after possible access, preserve the ledger and lock, inspect the recorded identity, stage, and manifest fingerprint without reopening test records, then obtain documented instructor or project-lead review before deciding any next step. Do not delete or reset the gate or describe a later evaluation as the untouched first evaluation. A stale lock or interrupted `IN_PROGRESS` record has no reset or force option.
-
-If a card-generation step fails after an experiment has succeeded and its artifact has been registered, the campaign remains incomplete and cannot be selected. Recover existing cards without retraining with:
+If a final evaluation completed and its attempt ledger contains the completed report but updating `reports/final.json` failed, recover the report without loading test data or reevaluating:
 
 ```bash
-python -m agentsfer.train --config configs/base.yaml --campaign-id development-01 --recover-cards
+python -m agentsfer.train \
+  --config configs/base.yaml \
+  --recover-final-report
 ```
 
-Recovery verifies the successful run and registered artifact from campaign, tracker, and registry evidence without reacquiring development or held-out data. It preserves existing valid cards and freezes selection only when every configured candidate and seed has complete evidence. If training is interrupted, the `running` campaign is not resumable or selectable. Preserve its tracker records and registry artifacts for audit, then start a new validation-only campaign with a new ID; the new campaign reruns every configured candidate and seed. Do not edit the interrupted campaign to make it appear complete.
+An interrupted validation campaign is not resumable or selectable. Preserve its evidence, then use a new campaign ID; that campaign reruns all configured candidates and seeds. For an interrupted or failed evaluation after possible held-out access, preserve the ledger and lock and request project-lead/instructor review. There is no supported reset or force option.
 
-If evaluation completed and the identity ledger contains its metrics but writing `reports/final.json` failed, restore the report entry from the completed ledger without loading test data or evaluating again:
+### Final evaluation and reproducibility
+
+Final evaluation requires an existing completed validation campaign and its verified frozen selection. It reloads train/validation data to confirm the development fingerprint, verifies and loads only the selected artifact, and only then invokes the lazy test loader:
 
 ```bash
-python -m agentsfer.train --config configs/base.yaml --recover-final-report
+python -m agentsfer.train \
+  --config configs/base.yaml \
+  --campaign-id development-01 \
+  --final-evaluation
 ```
 
-This command refuses to reset an incomplete or failed evaluation. If an attempt is `IN_PROGRESS`, `FAILED_AFTER_ACCESS`, or has a stale lock, stop and preserve the evidence for manual review; do not retry evaluation or remove the gate state as if the test were untouched.
-
-Ibrahim's `agentsfer.classical.build_adapter(model_id, config) -> TrainingAdapter` provides `majority_class`, `tfidf_logistic_regression`, and `tfidf_linear_svm`. Stebin's `agentsfer.models.pretrained.build_adapter(model_id, config) -> TrainingAdapter` provides `lightweight_huggingface`. Each adapter exposes `model_id`, `artifact_type`, `create_model(seed) -> TextClassifier`, `hyperparameters(seed) -> Mapping`, `model_settings(seed) -> Mapping`, `save_artifacts(model, directory)`, and `deserialize_model(verified_artifact: Path) -> TextClassifier`. Local classical or HF artifacts return `Mapping[str, str | Path]` and use `artifact_type` `classical` or `huggingface`. For large Hub-hosted models, Stebin returns `ExternalHubArtifact(repo_id, revision, files)` with a pinned 40-character commit and each required path's SHA-256 and size, sets `artifact_type` to `huggingface_external`, and implements `resolve_external_artifact(repo_id, revision, files) -> Path`. The resolver targets that exact revision using a cache and selected file patterns; the registry verifies bytes before `deserialize_model`. Weight bytes are not copied into the Git registry. Pretrained base-model and tokenizer IDs/revisions are recorded in hyperparameters or model settings, and the registered fine-tuned artifact version and external revision are linked to each tracked run. The classifier implements the shared `TextClassifier` contract: seeded `fit(training, validation, seed)` and `predict(text) -> Prediction`. Missing providers produce an owner-specific integration error; tests inject synthetic adapters and never download or train project models.
-
-The orchestrator selects by mean validation Macro F1, applies the effective-tie tolerance, then uses validation p95 latency and model ID. It freezes the representative registry version and run ID from tracked evidence. `reports/results.csv` indexes runs. The final evaluator loads only that selected model; final metrics do not feed selection. Validation results and error summaries contain labels and short hashed document identifiers, never document text or raw IDs.
-
-## Metrics
-
-Metric names determine validation semantics across contracts, tracking, registry, and cards. Classification scores (`accuracy`, precision/recall/F1 variants, AUC, sensitivity, specificity) are fractions in `[0, 1]`. Loss, latency, duration, elapsed-time, and count/support metrics must be finite and non-negative. Other diagnostic scalars must be finite and may be signed. Metric names include `macro_f1`, `validation_loss`, `latency_per_document_ms`, and `training_duration_seconds`; latency is recorded in milliseconds unless the name says otherwise. Training/validation records reject test metrics; final-test metrics require explicit final-selection confirmation.
-
-## Data and results
-
-[DATA.md](DATA.md) records the verified metadata and bounded sample observations, alongside pending corpus-wide checks. [REPORT.md](REPORT.md) records the evaluation plan and currently pending experimental results.
-
-## Data and model policy
-
-The Hub declares Apache-2.0 for generated documents; source database licenses are listed in the dataset card. Planned acquisition uses pinned Parquet shards, required-column projection, and a cache outside the repository. Raw datasets, secrets, and caches are excluded from Git. Only `file_content` is model input. Test records and scores remain unavailable during development and model selection. Local registry artifacts are limited to 90 MiB per complete bundle and are reviewed before Git tracking.
-
-The primary metric is Macro F1. Validation Macro F1 ≥0.85 is a proposed feasibility target; CPU prediction under five seconds per document is an acceptance limit. Neither has been measured. The final selected model is evaluated once on the reserved test split. The planned error analysis covers at least 10 incorrect validation predictions when available and reports at least two evidence-backed findings.
-
-## Public demo
-
-The planned deployment is a public Hugging Face Gradio Space with local CPU inference. Its repository configuration includes `sdk: gradio`, `sdk_version: 6.33.0`, `python_version: "3.12"`, and `app_file: app.py`; the target hardware is CPU Basic and any Hub model is pinned to an immutable revision. The app policy excludes persistence and logging of submitted text and includes a warning against confidential uploads. Dependencies must remain compatible with the CPU build. Hugging Face currently lists CPU Basic at no hourly compute charge but requires an eligible paid plan to create a new Gradio/Docker Space; account eligibility remains unverified. No Space or deployment has been created.
-
-## Pretrained model and local app
-
-Stebin George owns `agentsfer/models/pretrained.py`, `agentsfer/predictor.py`, and `app.py`. The `lightweight_huggingface` candidate fine-tunes `google/bert_uncased_L-2_H-128_A-2` at commit `30b0a37ccaaa32f332884b96992754e246e48c5f`. The tokenizer uses the same commit. The checkpoint is Apache-2.0 and small enough for a local `huggingface` registry bundle. A new eight-way classification head is trained on CPU for one epoch, with learning rate `5e-5`, batch size 8, and a 128-token limit. Those settings are recorded with each run. They are not a measured validation result, and the held-out test split is not used here.
-
-`app.py` loads only the version in `AGENTSFER_MODEL_VERSION`. It does not substitute another version. `AGENTSFER_REGISTRY_DIRECTORY` selects the registry root. The page warns against confidential documents, and submitted text is neither logged nor stored. A missing version, a failed integrity check, an empty document, and an over-long document return a short message.
+The one-command reproducibility workflow is:
 
 ```bash
-AGENTSFER_MODEL_VERSION=v0001 AGENTSFER_REGISTRY_DIRECTORY=registry python app.py
+python -m agentsfer.train \
+  --config configs/base.yaml \
+  --campaign-id feasibility-run-01 \
+  --end-to-end
 ```
 
-No trained project model is registered yet, and no public Space has been created. Fixture tests are not evidence of validation performance.
+Both `--final-evaluation` and `--end-to-end` explicitly authorize access to the held-out subset. **Do not run either during development or CI.** End-to-end first performs validation training and freezes selection, then uses the final-evaluation gate. Replaying only validation experiments does not consume the held-out evaluation allowance. A controlled replay that includes final evaluation is not an additional model-selection experiment and must follow the existing gate and project review controls.
+
+The gate identity is derived before test acquisition from the pinned dataset/revision, official partition, categories, language, sampling seed/policy, issuer-split policy, and quotas. The local ledger records attempt stages and the acquired test-manifest fingerprint. It prevents reuse within that preserved report directory, not across deleted state, separate clones, or machines. Checksums detect changes relative to their recorded manifests; they are not signatures. Never use final metrics to choose or tune a model.
+
+## Registry, cards, and artifact trust
+
+`VersionedModelRegistry` stores immutable versions under `registry/vNNNN`, with metadata and SHA-256 manifests. `load_verified` verifies recorded files before deserialization; external Hugging Face artifacts also require an immutable Hub revision and expected per-file hashes/sizes. Model cards are generated under `registry/model_cards/` from verified registry metadata and successful tracker records. Only the selected registered version is loaded by the predictor.
+
+**Integrity is not authenticity.** SHA-256 confirms that bytes match the manifest in hand; the manifest is not cryptographically signed, so a party able to replace both artifact and manifest can create a matching pair. Classical artifacts use joblib/pickle-based serialization. Loading an untrusted or tampered serialized model can execute code. Load only model bundles produced by trusted, reviewed project workflows with a traceable run, registry version, configuration/dataset fingerprints, and artifact provenance. Do not accept arbitrary uploads or artifacts from unreviewed sources. For external pretrained assets, keep the base checkpoint revision pinned and verify the registered artifact checksums; do not treat a model name alone as provenance.
+
+The registry size limit is 90 MiB per bundle. No production model version is currently committed or registered in the repository. Synthetic test artifacts are temporary test outputs, not deployment models.
+
+The configured `lightweight_huggingface` adapter uses `google/bert_uncased_L-2_H-128_A-2` for both model and tokenizer at immutable revision `30b0a37ccaaa32f332884b96992754e246e48c5f`. The adapter is implemented, but project weights have not been downloaded or trained. Its project experiments remain pending; pinning a base checkpoint does not constitute a trained or deployable model.
+
+## Local Gradio application and future Space
+
+The Gradio interface, `app.classify`, and `Predictor` are implemented. The app loads only the explicitly configured registry version and shows a confidentiality warning; application code does not persist or log submitted text. Do not submit confidential or personal business records. This application-level policy does not establish the retention behavior of a future hosting platform.
+
+After a trusted model version is registered, run locally with:
+
+```bash
+AGENTSFER_CONFIG=configs/base.yaml \
+AGENTSFER_MODEL_VERSION=v0001 \
+AGENTSFER_REGISTRY_DIRECTORY=registry \
+python app.py
+```
+
+No project model is currently available to start the application, no `reports/app_check.txt` local fallback evidence has been produced, and no Hugging Face Space has been created. Deployment therefore remains pending. A future Space requires a reviewed model artifact accessible to the runtime, explicit `AGENTSFER_MODEL_VERSION` and registry configuration, compatible CPU dependencies, and a startup check that confirms the server is reachable and prediction/error cases work. Public-space eligibility, hardware availability, and platform privacy operations have not been verified.
+
+`app.py` reads `GRADIO_SERVER_NAME` and `GRADIO_SERVER_PORT`; absent those variables it binds to `127.0.0.1:7860`, which is appropriate for local use. For a Space, verify the platform's launch environment binds the app on its externally reachable interface and port; if it does not inject these values, configure `GRADIO_SERVER_NAME=0.0.0.0` and `GRADIO_SERVER_PORT=7860` as Space variables. Do not put credentials in the README or application configuration.
+
+For a future Space repository, Hugging Face documents YAML metadata at the top of its root README. The intended metadata is:
+
+```yaml
+---
+title: Agentsfer Business Document Classification
+emoji: 📄
+colorFrom: blue
+colorTo: indigo
+sdk: gradio
+sdk_version: 6.33.0
+python_version: "3.12"
+app_file: app.py
+suggested_hardware: cpu-basic
+---
+```
+
+This is a deployment template only; this repository is not currently configured as or deployed to a Space. A suggested CPU hardware value does not provision hardware or establish account eligibility. Do not publish a model or create the Space until trusted model availability, privacy restrictions, startup configuration, and local fallback evidence are reviewed.
+
+## Offline quality checks
+
+The automated suite uses synthetic records and injected adapters. CI sets Hugging Face Hub, dataset, and Transformers offline modes for pytest. Dependency installation still uses package indexes; the test process does not need external services, real datasets, model weights, production training, or held-out records.
+
+```bash
+conda run -n agentsfer python --version
+conda run -n agentsfer python -m pip check
+conda run -n agentsfer python -m ruff format --check .
+conda run -n agentsfer python -m ruff check .
+HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+  conda run --no-capture-output -n agentsfer python -m pytest -q
+git diff --check
+```
+
+## Team ownership
+
+- **Muharrem Kaya (`matthewkaya`):** shared contracts, configuration, experiment tracking, registry, model cards, training/evaluation orchestration, integration, and report integration.
+- **Ibrahim Gebrel (`igebrel`):** pinned data acquisition and sampling, data-quality/leakage assessments, text features, baseline and classical adapters, and classical development evidence.
+- **Stebin George (`stebin-george`):** pretrained adapter, predictor interface, Gradio application, and deployment configuration.
+
+The application and models are feasibility components for the Agentsfer AI Second Brain concept; they are not a complete production document-routing product.

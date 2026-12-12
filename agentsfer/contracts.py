@@ -215,7 +215,7 @@ class DatasetPartitions:
 
 @dataclass(frozen=True, slots=True)
 class Prediction:
-    """One predicted label and a normalized probability per class."""
+    """One predicted label and normalized scores for the available classes."""
 
     label: str
     scores: Mapping[str, float]
@@ -224,22 +224,22 @@ class Prediction:
         _require_nonempty(self.label, "label")
         copied_scores = dict(self.scores)
         if not copied_scores:
-            raise ValueError("scores must contain at least one class probability")
+            raise ValueError("scores must contain at least one class score")
         for class_label, score in copied_scores.items():
             _require_nonempty(class_label, "score label")
             if isinstance(score, bool) or not isinstance(score, (int, float)):
-                raise ValueError("class scores must be numeric probabilities")
+                raise ValueError("class scores must be numeric")
             if not math.isfinite(score) or not 0.0 <= score <= 1.0:
-                raise ValueError("class scores must be finite probabilities in [0, 1]")
+                raise ValueError("class scores must be finite and in [0, 1]")
         if self.label not in copied_scores:
             raise ValueError("predicted label must be present in scores")
         if not math.isclose(sum(copied_scores.values()), 1.0, abs_tol=1e-6, rel_tol=0.0):
-            raise ValueError("class probabilities must sum to 1")
+            raise ValueError("normalized class scores must sum to 1")
         object.__setattr__(self, "scores", MappingProxyType(copied_scores))
 
     @property
     def confidence(self) -> float:
-        """Probability assigned to the predicted label."""
+        """Return the predicted-label score, which is not calibrated for every model."""
 
         return self.scores[self.label]
 

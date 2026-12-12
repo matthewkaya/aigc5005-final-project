@@ -124,7 +124,7 @@ def test_dataset_partitions_reject_cross_split_document_ids() -> None:
         )
 
 
-def test_prediction_has_normalized_immutable_probabilities() -> None:
+def test_prediction_has_normalized_immutable_scores() -> None:
     prediction = Prediction(label="invoice", scores={"invoice": 0.8, "receipt": 0.2})
 
     assert prediction.confidence == pytest.approx(0.8)
@@ -140,9 +140,7 @@ def test_prediction_has_normalized_immutable_probabilities() -> None:
         ("invoice", {"invoice": float("nan")}),
     ],
 )
-def test_prediction_rejects_invalid_probability_outputs(
-    label: str, scores: dict[str, float]
-) -> None:
+def test_prediction_rejects_invalid_score_outputs(label: str, scores: dict[str, float]) -> None:
     with pytest.raises(ValueError):
         Prediction(label=label, scores=scores)
 
