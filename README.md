@@ -158,6 +158,8 @@ python app.py
 
 No project model is currently available to start the application, no `reports/app_check.txt` local fallback evidence has been produced, and no Hugging Face Space has been created. Deployment therefore remains pending. A future Space requires a reviewed model artifact accessible to the runtime, explicit `AGENTSFER_MODEL_VERSION` and registry configuration, compatible CPU dependencies, and a startup check that confirms the server is reachable and prediction/error cases work. Public-space eligibility, hardware availability, and platform privacy operations have not been verified.
 
+`app.py` reads `GRADIO_SERVER_NAME` and `GRADIO_SERVER_PORT`; absent those variables it binds to `127.0.0.1:7860`, which is appropriate for local use. For a Space, verify the platform's launch environment binds the app on its externally reachable interface and port; if it does not inject these values, configure `GRADIO_SERVER_NAME=0.0.0.0` and `GRADIO_SERVER_PORT=7860` as Space variables. Do not put credentials in the README or application configuration.
+
 For a future Space repository, Hugging Face documents YAML metadata at the top of its root README. The intended metadata is:
 
 ```yaml
