@@ -19,7 +19,7 @@ The public alternatives reviewed so far do not satisfy the frozen eight-class, E
 
 **Revised protocol:** `revised_seven_category_english_test_v1` covers the seven categories with English rows in the pinned official test split: `credit_note`, `invoice`, `packing_slip`, `purchase_order`, `quote`, `receipt`, and `shipping_order`. It samples 100 per category (700 total), with seed 42 and the existing `sha256_seed_doc_id_v1` policy. The classifier and original eight-category validation selection remain unchanged. `work_order` is excluded from this protocol because its English test availability is zero; its generalization is unverified. This is explicitly a seven-of-eight category evaluation, not a full eight-category result. A separate held-out identity (`32b07fb4ef2b55b289ee400876fdf0a525f6b71ac447e9e67190f6dcd5904af5`) preserves the failed original ledger. The protocol checks issuer, document-ID, and normalized exact-text separation from development before scoring, and treats any prediction of the excluded `work_order` label as an incorrect prediction. The pre-registered methodology and results are in [the revised evaluation report](reports/revised-seven-category-evaluation.md).
 
-## Phase 24 dataset reproducibility verification
+## Dataset reproducibility verification
 
 The existing `agentsfer.data.load_training_data` pipeline loaded only the configured training and validation partitions from `AyoubChLin/Company-document-dataset-v2` at revision `0e9f5198e7e09f858834e544f96ec12436fdbb5e`. The configured seed was 42. Two independent loads from the pinned source and local projected-shard cache selected identical document IDs and labels and produced the same fingerprint. The lazy held-out loader was not invoked.
 
@@ -33,7 +33,7 @@ The existing `agentsfer.data.load_training_data` pipeline loaded only the config
 | Duplicate normalized text within split | 0 | 0 |
 | Rows with an unexpected official split | 0 | 0 |
 
-There were zero cross-partition duplicate document IDs, normalized exact-text matches, or shared issuers. All eight configured category quotas matched. See the machine-readable aggregate evidence for per-category counts, repeat-sampling checks, and the source-card checksum. It contains no record IDs or document text.
+There were zero cross-partition duplicate document IDs, normalized exact-text matches, or shared issuers. All eight configured category quotas matched. See the [machine-readable aggregate evidence](reports/dataset_reproducibility.json) for per-category counts, repeat-sampling checks, and the source-card checksum. It contains no record IDs or document text.
 
 | Fingerprint comparison | SHA-256 |
 |---|---|
@@ -41,7 +41,7 @@ There were zero cross-partition duplicate document IDs, normalized exact-text ma
 | Previously reported | `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84` |
 | Result | MATCH |
 
-The current Codespace retains the 73 projected training/validation Parquet shards (80,076,890 bytes) in a revision-keyed cache outside the repository. Set `AGENTSFER_DATA_CACHE` to that same external cache root when running the existing pipeline again. The absolute machine path is intentionally not stored in this repository. Phase 24 did not download or open a test partition file. No model training was performed.
+The current Codespace retains the 73 projected training/validation Parquet shards (80,076,890 bytes) in a revision-keyed cache outside the repository. Set `AGENTSFER_DATA_CACHE` to that same external cache root when running the existing pipeline again. The absolute machine path is intentionally not stored in this repository. This verification used no test files and involved no model training.
 
 ### Label-count and licensing metadata review
 
@@ -59,7 +59,7 @@ The pinned card declares Apache-2.0 for the dataset code and generated documents
 
 ### Previously reported acquisition telemetry
 
-The table below preserves the earlier acquisition measurements recorded before Phase 24. They were not remeasured in Phase 24; Phase 24 used a dedicated external cache and verified its 73 training/validation shards separately.
+The table records the original acquisition measurements. The later reproducibility check verified 73 training and validation shards in a separate external cache without repeating these measurements.
 
 The development dataset was acquired using revision-specific Parquet shards and column projection. Only the fields required for document classification, deterministic sampling, and data quality assessment were retained in the local cache.
 
@@ -426,7 +426,9 @@ A title-masked validation ablation was subsequently completed to quantify model 
 
 No dataset records were modified during this diagnostic assessment.
 
-### Completed title-masked validation ablation
+### Historical title-masked validation ablation
+
+The following results come from earlier documentation. The [historical evidence review](reports/classical-evidence/README.md) explains the missing run records. The unified model validation campaign did not repeat this analysis.
 
 The three frozen classical classifiers trained with seed 42 were evaluated on the same 1,200 validation documents under three conditions: original text, title masking within the first 300 characters, and full-text category phrase masking. No model was refitted and the held-out test loader was not invoked.
 
@@ -447,7 +449,7 @@ All nine model-condition evaluations were completed, representing 10,800 predict
 
 The results indicate that the tested explicit category phrases were not necessary for correct classification on this validation subset. They do not establish independence from synthetic generation patterns, source-record similarity, other lexical shortcuts, or real-world document distributions. Full-text masking may also remove legitimate business terminology.
 
-### Development confidence and challenging-case analysis
+### Historical development confidence and challenging-case analysis
 
 Original and full-text-masked predictions were compared using the same frozen models and validation records (7,200 predictions in total).
 
@@ -467,11 +469,11 @@ Ten challenging validation cases per model and ten largest masking-related score
 
 The two TF-IDF models had no validation misclassifications, so challenging correct predictions were examined instead. Team review of these findings remains pending. No raw text or document identifiers were exported.
 
-### Classical development experiment summary
+### Historical classical development experiment summary
 
 All three classical models were evaluated using training seeds 17, 42, 73, 101, and 2025, with the same development sampling seed of 42 and the same dataset fingerprint. All 15 runs completed successfully. The majority baseline achieved mean validation accuracy 0.125 and macro F1 0.027778; both TF-IDF models achieved mean validation accuracy and macro F1 of 1.0. The observed standard deviation of these metrics was zero for each model. These are repeated training runs on a fixed development split, not independent dataset resampling experiments.
 
-Experimental evidence was retained outside the repository in the local classical experiment directory. The title ablation and confidence analysis summaries, per-category results, and challenging-case reports contain no raw document text. Final evidence handoff and team review remain pending.
+Earlier documentation described local storage outside Git and summaries without raw text. The original 15 run records and analysis outputs were unavailable for independent verification. The [unified model validation campaign](reports/model_comparison.json) reproduced the aggregate classical scores in new runs.
 
 ### Leakage prevention and feature controls
 
@@ -489,7 +491,7 @@ The project applies the following development controls:
 - Document title shortcut assessment.
 - Restriction of model inputs to `file_content`.
 - Training-only fitting of learned preprocessing transformations.
-- Deferred held-out test acquisition and evaluation.
+- Deferral of test acquisition and evaluation until after model selection.
 - Exclusion of raw document text and identifiers from public reports.
 
 The classical model implementations maintain these feature and preprocessing boundaries, as verified by contribution-specific automated tests and validation-only experiments.
@@ -502,7 +504,8 @@ The following items remain pending:
 - Further investigation of highly similar development documents where practical.
 - Verification of underlying source-record independence where reliable identifiers are available.
 - Review of source-license redistribution obligations.
-- The selected model produced zero validation and test errors, limiting direct error analysis.
+
+The selected model produced zero validation and test errors, limiting direct error analysis.
 
 ## Bias and privacy
 
@@ -530,7 +533,7 @@ A reproducible development dataset fingerprint was generated after deterministic
 
 `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84`
 
-Earlier project documentation reports this fingerprint for the development dataset and its associated sampling policy. The original sampled-record manifest is not available in this checkout, so Phase 23 did not recompute the fingerprint.
+Earlier project documentation reports this fingerprint for the development dataset and its associated sampling policy. The original sampled-record manifest was unavailable for the historical evidence review. The subsequent [dataset reproducibility verification](#dataset-reproducibility-verification) independently reproduced the fingerprint from the pinned source.
 
 The fingerprint construction incorporates:
 
