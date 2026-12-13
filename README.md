@@ -6,6 +6,8 @@ Agentsfer classifies extracted English text into one of eight business-document 
 
 Open [Agentsfer on Hugging Face Spaces](https://huggingface.co/spaces/mmatthewkaya/agentsfer-document-classification) to try the classifier. Paste synthetic English text and select **Suggest a label**. Do not submit personal or confidential information. The Space runs on CPU Basic (`cpu-basic`).
 
+**Demonstration video** — Link pending recording.
+
 ## Final results
 
 The frozen TF-IDF Linear SVM (`v0015`) classified all 700 held-out English documents correctly across seven of eight categories. Accuracy, Macro F1, macro precision and macro recall were each **1.0**, with zero incorrect predictions and CPU batch-one p95 latency of **3.46795535 ms**. The official test split contained no English `work_order` documents. The classifier retained all eight outputs, but the result cannot establish performance on work orders or real business documents.
@@ -86,7 +88,7 @@ python -m agentsfer.train \
   --validation-only
 ```
 
-This executes the configured candidate/seed comparisons, records runs, registers successful artifacts, generates model cards, and freezes a selection only after evidence checks pass. The selection uses mean validation Macro F1, applies `effective_tie_delta`, then uses validation p95 latency and deterministic model-ID tie-breaking. A frozen selection is checked against the campaign, tracker, dataset/configuration fingerprints, candidate/seed records, registry checksums, and model cards. The completed Phase 25–26 campaign is documented in `reports/campaigns/phase25-model-training-01.json`; only the selected bundle is included here.
+This executes the configured candidate/seed comparisons, records runs, registers successful artifacts, generates model cards, and freezes a selection only after evidence checks pass. The selection uses mean validation Macro F1, applies `effective_tie_delta`, then uses validation p95 latency and deterministic model-ID tie-breaking. A frozen selection is checked against the campaign, tracker, dataset/configuration fingerprints, candidate/seed records, registry checksums, and model cards. The [unified model validation campaign](reports/campaigns/phase25-model-training-01.json) records all 20 runs. Only the selected bundle is included here.
 
 ### Card and report recovery
 
@@ -109,7 +111,7 @@ python -m agentsfer.train \
 
 An interrupted validation campaign is not resumable or selectable. Preserve its evidence, then use a new campaign ID; that campaign reruns all configured candidates and seeds. For an interrupted or failed evaluation after possible held-out access, preserve the ledger and lock and request project-lead/instructor review. There is no supported reset or force option.
 
-### Final evaluation and reproducibility
+### Final held-out evaluation and reproducibility
 
 The original eight-category attempt stopped before scoring when the English work-order quota failed. The separate `--revised-seven-category-evaluation` protocol completed on 100 documents per covered category. Both [attempt ledgers](reports/final_evaluations/) are preserved. Use the saved results for submission review. Do not rerun either evaluation or the end-to-end workflow.
 
@@ -161,3 +163,5 @@ git diff --check
 - **Stebin George (`stebin-george`):** pretrained adapter, predictor interface, Gradio application, and deployment configuration.
 
 The application and models are feasibility components for the Agentsfer AI Second Brain concept; they are not a complete production document-routing product.
+
+See [Team and sources](REPORT.md#team-and-sources) for the academic AI-use disclosure and source references.
