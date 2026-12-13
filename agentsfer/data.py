@@ -26,6 +26,8 @@ DOCUMENT_LABELS = (
     "work_order",
 )
 
+REVISED_SEVEN_CATEGORY_LABELS = tuple(label for label in DOCUMENT_LABELS if label != "work_order")
+
 PROJECTED_COLUMNS = (
     "doc_id",
     "split",
@@ -498,6 +500,52 @@ def build_sampled_split(
         name=split,
         records=tuple(selected_records),
     )
+
+
+def build_revised_seven_category_test(config, data, sampling_seed: int) -> DatasetSplit:
+    """Acquire the separately identified English test subset for seven covered labels."""
+
+    settings = config.dataset
+    if tuple(settings.categories) != DOCUMENT_LABELS:
+        raise ValueError("The trained classifier configuration must retain all eight labels")
+    if settings.target_rows_per_category[DataSplit.TEST] != TEST_QUOTA:
+        raise ValueError("The revised protocol requires the pinned 100-row test quota")
+    if (
+        config.project.random_seed != DEFAULT_SAMPLING_SEED
+        or sampling_seed != DEFAULT_SAMPLING_SEED
+    ):
+        raise ValueError("The revised protocol requires the pinned sampling seed")
+    if settings.language_column != "locale" or settings.language_value != "en":
+        raise ValueError("The revised protocol requires the pinned English filter")
+    if not settings.preserve_official_issuer_splits:
+        raise ValueError("Official issuer splits must be preserved")
+
+    selected_records = []
+    for label in REVISED_SEVEN_CATEGORY_LABELS:
+        rows = read_projected_rows(label, DataSplit.TEST, allow_test=True)
+        sampled = sample_documents(
+            (row_to_document_record(row) for row in rows),
+            DataSplit.TEST,
+            label,
+            TEST_QUOTA,
+            sampling_seed,
+        )
+        selected_records.extend(sampled.records)
+
+    test = DatasetSplit(name=DataSplit.TEST, records=tuple(selected_records))
+    if len(test.records) != len(REVISED_SEVEN_CATEGORY_LABELS) * TEST_QUOTA:
+        raise ValueError("Revised held-out sample must contain exactly 700 documents")
+
+    test_ids = [record.doc_id for record in test.records]
+    if len(set(test_ids)) != len(test_ids):
+        raise ValueError("Duplicate document IDs detected across held-out categories")
+    test_issuers = {record.company.strip().casefold() for record in test.records}
+    if data.development_issuers & test_issuers:
+        raise ValueError("Issuer overlap detected in revised held-out test data")
+    if data.development_document_ids & set(test_ids):
+        raise ValueError("Document ID overlap detected in revised held-out test data")
+    validate_text_leakage(data.train, data.validation, test)
+    return test
 
 
 # ============================================================

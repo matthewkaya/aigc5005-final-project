@@ -36,6 +36,9 @@ class EvaluationSummary:
     sample_count: int
     incorrect_count: int
     errors: tuple[dict[str, str], ...]
+    confusion_actual_labels: tuple[str, ...] = ()
+    confusion_prediction_labels: tuple[str, ...] = ()
+    out_of_coverage_prediction_count: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
@@ -85,6 +88,7 @@ def evaluate_model(
     warmup_runs: int = 20,
     measure_latency: bool = True,
     error_limit: int = 100,
+    permitted_prediction_labels: Sequence[str] | None = None,
 ) -> EvaluationSummary:
     """Evaluate against one split; error records contain hashes, never source text or IDs."""
 
@@ -97,6 +101,13 @@ def evaluate_model(
     if isinstance(error_limit, bool) or not isinstance(error_limit, int) or error_limit < 10:
         raise EvaluationError("error_limit must be an integer of at least 10")
     expected = set(classes)
+    prediction_classes = tuple(permitted_prediction_labels or classes)
+    if (
+        not prediction_classes
+        or len(set(prediction_classes)) != len(prediction_classes)
+        or not expected.issubset(prediction_classes)
+    ):
+        raise EvaluationError("permitted prediction labels must include all evaluation classes")
     if any(record.document_type not in expected for record in split.records):
         raise EvaluationError("Evaluation split contains labels outside the configured classes")
 
@@ -112,7 +123,7 @@ def evaluate_model(
         prediction = model.predict(record.model_text)
         if measure_latency:
             durations_ms.append((time.perf_counter_ns() - started) / 1_000_000)
-        if prediction.label not in expected:
+        if prediction.label not in prediction_classes:
             raise EvaluationError(f"Model predicted an unconfigured class: {prediction.label!r}")
         truths.append(record.document_type)
         predictions.append(prediction.label)
@@ -158,17 +169,25 @@ def evaluate_model(
             batch_size=1,
         )
         metrics["latency_per_document_ms"] = latency.p95_ms
+    full_confusion = confusion_matrix(truths, predictions, labels=list(prediction_classes))
+    actual_indices = [prediction_classes.index(label) for label in classes]
+    confusion = full_confusion[actual_indices, :].tolist()
     return EvaluationSummary(
         split=DataSplit(split.name),
         metrics=metrics,
         per_class=per_class,
-        confusion=confusion_matrix(truths, predictions, labels=list(classes)).tolist(),
+        confusion=confusion,
         latency=latency,
         sample_count=len(truths),
         incorrect_count=sum(
             actual != predicted for actual, predicted in zip(truths, predictions, strict=True)
         ),
         errors=tuple(errors),
+        confusion_actual_labels=tuple(classes),
+        confusion_prediction_labels=prediction_classes,
+        out_of_coverage_prediction_count=sum(
+            prediction not in expected for prediction in predictions
+        ),
     )
 
 
@@ -229,6 +248,30 @@ class HeldOutEvaluationIdentity:
 
     identity_sha256: str
     policy: dict[str, Any]
+
+
+SEVEN_CATEGORY_PROTOCOL_ID = "revised_seven_category_english_test_v1"
+
+
+def revised_seven_category_evaluation_identity(config: Any) -> HeldOutEvaluationIdentity:
+    """Hash the approved seven-category scope separately from the original eight-class gate."""
+
+    from agentsfer.data import REVISED_SEVEN_CATEGORY_LABELS
+
+    original = heldout_evaluation_identity(config)
+    policy = {
+        **original.policy,
+        "protocol_id": SEVEN_CATEGORY_PROTOCOL_ID,
+        "categories": list(REVISED_SEVEN_CATEGORY_LABELS),
+        "omitted_categories": ["work_order"],
+        "coverage": "7_of_8",
+        "sample_count": 700,
+        "full_eight_category_evaluation": False,
+    }
+    digest = hashlib.sha256(
+        json.dumps(policy, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return HeldOutEvaluationIdentity(digest, policy)
 
 
 def heldout_evaluation_identity(config: Any) -> HeldOutEvaluationIdentity:
@@ -387,13 +430,17 @@ class FinalEvaluationCampaign:
         adapters: dict[str, Any],
         test_loader: Callable[[], DatasetSplit],
         classes: Sequence[str],
+        permitted_prediction_labels: Sequence[str] | None = None,
         warmup_runs: int = 20,
         excluded_issuers: Collection[str] = (),
         excluded_document_ids: Collection[str] = (),
     ) -> EvaluationSummary:
         """Verify selection and artifact first; persist authorization before lazy test access."""
 
-        configured_identity = heldout_evaluation_identity(config)
+        if self.identity.policy.get("protocol_id") == SEVEN_CATEGORY_PROTOCOL_ID:
+            configured_identity = revised_seven_category_evaluation_identity(config)
+        else:
+            configured_identity = heldout_evaluation_identity(config)
         if configured_identity != self.identity:
             raise EvaluationError(
                 "Held-out evaluation identity does not match the pinned configured sampling policy"
@@ -533,8 +580,26 @@ class FinalEvaluationCampaign:
                         "Document ID overlap detected between development and test splits"
                     )
                 summary = evaluate_model(
-                    model, test_split, classes, warmup_runs=warmup_runs, measure_latency=True
+                    model,
+                    test_split,
+                    classes,
+                    warmup_runs=warmup_runs,
+                    measure_latency=True,
+                    permitted_prediction_labels=permitted_prediction_labels,
                 )
+                configured_categories = set(config.dataset.categories)
+                covered_categories = set(self.identity.policy["categories"])
+                evaluation_scope = {
+                    "protocol_id": self.identity.policy.get(
+                        "protocol_id", "pinned_full_eight_category_v1"
+                    ),
+                    "covered_categories": sorted(covered_categories),
+                    "covered_category_count": len(covered_categories),
+                    "configured_category_count": len(configured_categories),
+                    "unverified_categories": sorted(configured_categories - covered_categories),
+                    "sample_count": len(test_split.records),
+                    "full_eight_category_evaluation": covered_categories == configured_categories,
+                }
                 completed = {
                     "campaign_id": self.campaign_id,
                     "heldout_identity_sha256": self.identity.identity_sha256,
@@ -556,6 +621,7 @@ class FinalEvaluationCampaign:
                     "validation_aggregates": selection.validation_aggregates,
                     "validation_results": selection.validation_results,
                     "effective_tie_delta": selection.tie_delta,
+                    "evaluation_scope": evaluation_scope,
                     "status": "completed",
                     "started_at_utc": attempt["authorized_at_utc"],
                     "completed_at_utc": datetime.now(UTC).isoformat(),

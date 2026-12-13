@@ -1,0 +1,13 @@
+{
+  "algorithm": "sha256",
+  "artifact_mode": "local",
+  "files": {
+    "model.joblib": {
+      "sha256": "1a182c0f94830387d5ebafd7e0ce56cd5871e84376661d06090318b4b0a71e08",
+      "size_bytes": 2643067
+    }
+  },
+  "metadata_sha256": "70056b1904e9e8a60b70014fc55af4b542579ebe394fa72cff47db4f6dd3021c",
+  "schema_version": 1,
+  "total_size_bytes": 2643067
+}

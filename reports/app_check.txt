@@ -1,0 +1,9 @@
+Local Gradio startup: PASS
+Startup line: agentsfer serving v0015 from /workspaces/aigc5005-final-project/registry at http://127.0.0.1:59883
+HTTP root: PASS (200), port=59883
+Verified model: v0015
+Synthetic sample: Suggested label: invoice
+Empty input: Enter document text before asking for a label.
+Non-string input: Document text must be a string.
+Submitted sample text was not written to this report.
+Checked at UTC: 2026-12-13T00:35:30.382521+00:00
