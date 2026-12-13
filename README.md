@@ -6,7 +6,7 @@ Agentsfer classifies extracted English text into one of eight business-document 
 
 Open [Agentsfer on Hugging Face Spaces](https://huggingface.co/spaces/mmatthewkaya/agentsfer-document-classification) to try the classifier. Paste synthetic English text and select **Suggest a label**. Do not submit personal or confidential information. The Space runs on CPU Basic (`cpu-basic`).
 
-**Demonstration video** — Link pending recording.
+**Demonstration video** — [Recorded team presentation and live demonstration](https://drive.google.com/file/d/1tR_Bo4ThzS71pmynif6q35MfQye6-Qqd/view?usp=sharing)
 
 ## Final results
 
