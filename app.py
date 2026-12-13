@@ -28,6 +28,8 @@ def build_demo(predictor: Predictor) -> gr.Blocks:
         gr.Markdown(
             "Agentsfer suggests one document label for a person to review. "
             "Do not submit confidential documents. "
+            "The frozen eight-label classifier was evaluated on seven categories; "
+            "work_order generalization has not been verified. "
             "This does not route, pay, or approve anything."
         )
         document = gr.Textbox(label="Document text", lines=8)

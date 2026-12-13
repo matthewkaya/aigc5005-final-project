@@ -1,0 +1,71 @@
+{
+  "artifact_type": "classical",
+  "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+  "dataset_revision": "0e9f5198e7e09f858834e544f96ec12436fdbb5e",
+  "experiment_id": "a81ba79d-eaea-4b2a-aac8-c5f837afd048",
+  "library_versions": {
+    "PyYAML": "6.0.4",
+    "datasets": "5.2.0",
+    "numpy": "2.5.5",
+    "python": "3.12.15",
+    "scikit-learn": "1.10.0",
+    "torch": "2.9.1+cpu",
+    "transformers": "5.27.0"
+  },
+  "metrics": {
+    "accuracy": 1.0,
+    "latency_per_document_ms": 3.11233505,
+    "macro_f1": 1.0,
+    "precision_macro": 1.0,
+    "recall_macro": 1.0
+  },
+  "model_name": "tfidf_linear_svm",
+  "model_settings": {
+    "artifact_type": "classical",
+    "classes": [
+      "credit_note",
+      "invoice",
+      "packing_slip",
+      "purchase_order",
+      "quote",
+      "receipt",
+      "shipping_order",
+      "work_order"
+    ],
+    "feature_fit_split": "train",
+    "hyperparameters": {
+      "C": 1.0,
+      "dual": "auto",
+      "loss": "squared_hinge",
+      "max_iter": 5000,
+      "multi_class": "ovr",
+      "penalty": "l2",
+      "random_state": 2025,
+      "seed": 2025,
+      "tfidf": {
+        "analyzer": "word",
+        "lowercase": true,
+        "max_df": 1.0,
+        "max_features": 50000,
+        "min_df": 1,
+        "ngram_range": [
+          1,
+          2
+        ],
+        "norm": "l2",
+        "smooth_idf": true,
+        "strip_accents": "unicode",
+        "sublinear_tf": true,
+        "use_idf": true
+      }
+    },
+    "model_id": "tfidf_linear_svm",
+    "probability_calibration_applied": false,
+    "score_limitation": "uncalibrated_svm_decision_scores",
+    "score_type": "softmax_normalized_decision_scores",
+    "serialization": "joblib"
+  },
+  "registered_at_utc": "2026-12-12T20:16:45.975387Z",
+  "schema_version": 1,
+  "version": "v0015"
+}

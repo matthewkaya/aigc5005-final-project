@@ -1,0 +1,1136 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "d46fafab052d4c6fa1797f75fe956e42",
+      "authorized_at_utc": "2026-12-13T00:34:54.387569+00:00",
+      "campaign_id": "phase25-model-training-01",
+      "completed_at_utc": "2026-12-13T00:34:57.570231+00:00",
+      "configuration_fingerprint": "e3ce52775e1ff045feee24fadfa1741eeabef60b8e43284e33abb7c570f79a86",
+      "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+      "effective_tie_delta": 0.01,
+      "evaluation": {
+        "confusion": [
+          [
+            100,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            100,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            100,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            100,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            100,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            100,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            100,
+            0
+          ]
+        ],
+        "confusion_actual_labels": [
+          "credit_note",
+          "invoice",
+          "packing_slip",
+          "purchase_order",
+          "quote",
+          "receipt",
+          "shipping_order"
+        ],
+        "confusion_prediction_labels": [
+          "credit_note",
+          "invoice",
+          "packing_slip",
+          "purchase_order",
+          "quote",
+          "receipt",
+          "shipping_order",
+          "work_order"
+        ],
+        "errors": [],
+        "incorrect_count": 0,
+        "latency": {
+          "batch_size": 1,
+          "device": "cpu",
+          "p50_ms": 2.185449,
+          "p95_ms": 3.46795535,
+          "sample_count": 700
+        },
+        "metrics": {
+          "accuracy": 1.0,
+          "latency_per_document_ms": 3.46795535,
+          "macro_f1": 1.0,
+          "precision_macro": 1.0,
+          "recall_macro": 1.0
+        },
+        "out_of_coverage_prediction_count": 0,
+        "per_class": {
+          "credit_note": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 100
+          },
+          "invoice": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 100
+          },
+          "packing_slip": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 100
+          },
+          "purchase_order": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 100
+          },
+          "quote": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 100
+          },
+          "receipt": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 100
+          },
+          "shipping_order": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 100
+          }
+        },
+        "sample_count": 700,
+        "split": "test"
+      },
+      "evaluation_scope": {
+        "configured_category_count": 8,
+        "covered_categories": [
+          "credit_note",
+          "invoice",
+          "packing_slip",
+          "purchase_order",
+          "quote",
+          "receipt",
+          "shipping_order"
+        ],
+        "covered_category_count": 7,
+        "full_eight_category_evaluation": false,
+        "protocol_id": "revised_seven_category_english_test_v1",
+        "sample_count": 700,
+        "unverified_categories": [
+          "work_order"
+        ]
+      },
+      "failure_type": null,
+      "final_report": {
+        "campaign_id": "phase25-model-training-01",
+        "completed_at_utc": "2026-12-13T00:34:57.570231+00:00",
+        "configuration_fingerprint": "e3ce52775e1ff045feee24fadfa1741eeabef60b8e43284e33abb7c570f79a86",
+        "dataset_fingerprint": "834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84",
+        "effective_tie_delta": 0.01,
+        "evaluation": {
+          "confusion": [
+            [
+              100,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              100,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              100,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              100,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              100,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              100,
+              0
+            ]
+          ],
+          "confusion_actual_labels": [
+            "credit_note",
+            "invoice",
+            "packing_slip",
+            "purchase_order",
+            "quote",
+            "receipt",
+            "shipping_order"
+          ],
+          "confusion_prediction_labels": [
+            "credit_note",
+            "invoice",
+            "packing_slip",
+            "purchase_order",
+            "quote",
+            "receipt",
+            "shipping_order",
+            "work_order"
+          ],
+          "errors": [],
+          "incorrect_count": 0,
+          "latency": {
+            "batch_size": 1,
+            "device": "cpu",
+            "p50_ms": 2.185449,
+            "p95_ms": 3.46795535,
+            "sample_count": 700
+          },
+          "metrics": {
+            "accuracy": 1.0,
+            "latency_per_document_ms": 3.46795535,
+            "macro_f1": 1.0,
+            "precision_macro": 1.0,
+            "recall_macro": 1.0
+          },
+          "out_of_coverage_prediction_count": 0,
+          "per_class": {
+            "credit_note": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 100
+            },
+            "invoice": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 100
+            },
+            "packing_slip": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 100
+            },
+            "purchase_order": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 100
+            },
+            "quote": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 100
+            },
+            "receipt": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 100
+            },
+            "shipping_order": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 100
+            }
+          },
+          "sample_count": 700,
+          "split": "test"
+        },
+        "evaluation_scope": {
+          "configured_category_count": 8,
+          "covered_categories": [
+            "credit_note",
+            "invoice",
+            "packing_slip",
+            "purchase_order",
+            "quote",
+            "receipt",
+            "shipping_order"
+          ],
+          "covered_category_count": 7,
+          "full_eight_category_evaluation": false,
+          "protocol_id": "revised_seven_category_english_test_v1",
+          "sample_count": 700,
+          "unverified_categories": [
+            "work_order"
+          ]
+        },
+        "frozen_selection": {
+          "campaign_id": "phase25-model-training-01",
+          "evidence_sha256": "ca9f7158c1656d314b4a4ab47228885db1d90d6bf186176d118538b83ffa597c",
+          "model_id": "tfidf_linear_svm",
+          "registry_version": "v0015",
+          "run_id": "a81ba79d-eaea-4b2a-aac8-c5f837afd048"
+        },
+        "heldout_identity_sha256": "32b07fb4ef2b55b289ee400876fdf0a525f6b71ac447e9e67190f6dcd5904af5",
+        "model_load_duration_seconds": 0.27047654800026066,
+        "selected_model_id": "tfidf_linear_svm",
+        "selected_registry_version": "v0015",
+        "selected_run_id": "a81ba79d-eaea-4b2a-aac8-c5f837afd048",
+        "started_at_utc": "2026-12-13T00:34:54.387569+00:00",
+        "status": "completed",
+        "test_manifest_sha256": "86040d2ddd3f1085c0dccbd93d653ace122f202969ce0e43288c70dfb72cae70",
+        "validation_aggregates": {
+          "lightweight_huggingface": {
+            "accuracy": {
+              "mean": 0.9994999999999999,
+              "std": 0.000456435464587649
+            },
+            "latency_per_document_ms": {
+              "mean": 5.86988139,
+              "std": 0.3215072055368243
+            },
+            "macro_f1": {
+              "mean": 0.9994999944443828,
+              "std": 0.0004564405361491551
+            },
+            "precision_macro": {
+              "mean": 0.9995033112582782,
+              "std": 0.00045341271316651536
+            },
+            "recall_macro": {
+              "mean": 0.9994999999999999,
+              "std": 0.000456435464587649
+            }
+          },
+          "majority_class": {
+            "accuracy": {
+              "mean": 0.125,
+              "std": 0.0
+            },
+            "latency_per_document_ms": {
+              "mean": 0.0053206799999999995,
+              "std": 0.001579861176100609
+            },
+            "macro_f1": {
+              "mean": 0.027777777777777776,
+              "std": 0.0
+            },
+            "precision_macro": {
+              "mean": 0.015625,
+              "std": 0.0
+            },
+            "recall_macro": {
+              "mean": 0.125,
+              "std": 0.0
+            }
+          },
+          "tfidf_linear_svm": {
+            "accuracy": {
+              "mean": 1.0,
+              "std": 0.0
+            },
+            "latency_per_document_ms": {
+              "mean": 3.4026013699999997,
+              "std": 0.25675168329753095
+            },
+            "macro_f1": {
+              "mean": 1.0,
+              "std": 0.0
+            },
+            "precision_macro": {
+              "mean": 1.0,
+              "std": 0.0
+            },
+            "recall_macro": {
+              "mean": 1.0,
+              "std": 0.0
+            }
+          },
+          "tfidf_logistic_regression": {
+            "accuracy": {
+              "mean": 1.0,
+              "std": 0.0
+            },
+            "latency_per_document_ms": {
+              "mean": 3.8974055599999993,
+              "std": 0.7454611444339598
+            },
+            "macro_f1": {
+              "mean": 1.0,
+              "std": 0.0
+            },
+            "precision_macro": {
+              "mean": 1.0,
+              "std": 0.0
+            },
+            "recall_macro": {
+              "mean": 1.0,
+              "std": 0.0
+            }
+          }
+        },
+        "validation_campaign_path": "campaigns/phase25-model-training-01.json",
+        "validation_campaign_sha256": "ca9f7158c1656d314b4a4ab47228885db1d90d6bf186176d118538b83ffa597c",
+        "validation_macro_f1_means": {
+          "lightweight_huggingface": 0.9994999944443828,
+          "majority_class": 0.027777777777777776,
+          "tfidf_linear_svm": 1.0,
+          "tfidf_logistic_regression": 1.0
+        },
+        "validation_results": {
+          "lightweight_huggingface": [
+            {
+              "metrics": {
+                "accuracy": 0.9991666666666666,
+                "latency_per_document_ms": 6.2747929,
+                "macro_f1": 0.9991666574073045,
+                "precision_macro": 0.9991721854304636,
+                "recall_macro": 0.9991666666666666
+              },
+              "registry_version": "v0016",
+              "run_id": "71145701-eca1-4422-8b80-975afb264d02",
+              "seed": 17
+            },
+            {
+              "metrics": {
+                "accuracy": 0.9991666666666666,
+                "latency_per_document_ms": 5.7874516,
+                "macro_f1": 0.9991666574073046,
+                "precision_macro": 0.9991721854304636,
+                "recall_macro": 0.9991666666666666
+              },
+              "registry_version": "v0017",
+              "run_id": "3fbf1af4-07dd-4138-a9ae-de1f1bcefc38",
+              "seed": 42
+            },
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 5.422077300000001,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0018",
+              "run_id": "c343cf48-992b-420a-b66c-4d421e06792a",
+              "seed": 73
+            },
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 6.06357345,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0019",
+              "run_id": "3ce68a77-1aaa-4f43-b9a9-5c3865619c13",
+              "seed": 101
+            },
+            {
+              "metrics": {
+                "accuracy": 0.9991666666666666,
+                "latency_per_document_ms": 5.801511699999999,
+                "macro_f1": 0.9991666574073045,
+                "precision_macro": 0.9991721854304636,
+                "recall_macro": 0.9991666666666666
+              },
+              "registry_version": "v0020",
+              "run_id": "ef41c10a-d114-4a8f-a1df-fb3dd12d11ab",
+              "seed": 2025
+            }
+          ],
+          "majority_class": [
+            {
+              "metrics": {
+                "accuracy": 0.125,
+                "latency_per_document_ms": 0.00601245,
+                "macro_f1": 0.027777777777777776,
+                "precision_macro": 0.015625,
+                "recall_macro": 0.125
+              },
+              "registry_version": "v0001",
+              "run_id": "b64ed1c6-4294-4c41-926f-d06360d9d129",
+              "seed": 17
+            },
+            {
+              "metrics": {
+                "accuracy": 0.125,
+                "latency_per_document_ms": 0.006763,
+                "macro_f1": 0.027777777777777776,
+                "precision_macro": 0.015625,
+                "recall_macro": 0.125
+              },
+              "registry_version": "v0002",
+              "run_id": "fa538da5-4edd-4e14-a9c7-5948630b2a5b",
+              "seed": 42
+            },
+            {
+              "metrics": {
+                "accuracy": 0.125,
+                "latency_per_document_ms": 0.006592499999999999,
+                "macro_f1": 0.027777777777777776,
+                "precision_macro": 0.015625,
+                "recall_macro": 0.125
+              },
+              "registry_version": "v0003",
+              "run_id": "23d5e3dc-f976-4652-b9c9-9a5a10857148",
+              "seed": 73
+            },
+            {
+              "metrics": {
+                "accuracy": 0.125,
+                "latency_per_document_ms": 0.0035570000000000003,
+                "macro_f1": 0.027777777777777776,
+                "precision_macro": 0.015625,
+                "recall_macro": 0.125
+              },
+              "registry_version": "v0004",
+              "run_id": "b1ca69ba-7208-486f-a024-7a94a8fcc149",
+              "seed": 101
+            },
+            {
+              "metrics": {
+                "accuracy": 0.125,
+                "latency_per_document_ms": 0.0036784499999999993,
+                "macro_f1": 0.027777777777777776,
+                "precision_macro": 0.015625,
+                "recall_macro": 0.125
+              },
+              "registry_version": "v0005",
+              "run_id": "5ed594a0-59bf-48a4-a60a-601e762cc7f2",
+              "seed": 2025
+            }
+          ],
+          "tfidf_linear_svm": [
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 3.5028340499999997,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0011",
+              "run_id": "94fc7539-271b-46b0-9d89-5ff2d76b7495",
+              "seed": 17
+            },
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 3.7287311999999995,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0012",
+              "run_id": "37185799-f56f-4f9d-9b6f-2beb5e68e025",
+              "seed": 42
+            },
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 3.1705977499999998,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0013",
+              "run_id": "74bbd2a9-cea7-4898-99c1-ce59d532a8e7",
+              "seed": 73
+            },
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 3.498508799999999,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0014",
+              "run_id": "116e7b98-2c69-4070-a6cc-3b9a69ce24e8",
+              "seed": 101
+            },
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 3.11233505,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0015",
+              "run_id": "a81ba79d-eaea-4b2a-aac8-c5f837afd048",
+              "seed": 2025
+            }
+          ],
+          "tfidf_logistic_regression": [
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 4.097855199999999,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0006",
+              "run_id": "93cf7b97-3d27-4560-a778-a03255a6997d",
+              "seed": 17
+            },
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 3.0437385499999996,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0007",
+              "run_id": "1e82928e-2c6c-4c4a-b276-15c2028de01a",
+              "seed": 42
+            },
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 4.3061979999999975,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0008",
+              "run_id": "e3223588-004a-4e4f-b6ba-1aba6873e978",
+              "seed": 73
+            },
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 3.226857399999999,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0009",
+              "run_id": "48cb32bf-6682-4bd7-9d35-3ca61c683d1e",
+              "seed": 101
+            },
+            {
+              "metrics": {
+                "accuracy": 1.0,
+                "latency_per_document_ms": 4.81237865,
+                "macro_f1": 1.0,
+                "precision_macro": 1.0,
+                "recall_macro": 1.0
+              },
+              "registry_version": "v0010",
+              "run_id": "ba4788bd-a379-4345-ad72-dbe9483c5ccc",
+              "seed": 2025
+            }
+          ]
+        }
+      },
+      "frozen_selection": {
+        "campaign_id": "phase25-model-training-01",
+        "evidence_sha256": "ca9f7158c1656d314b4a4ab47228885db1d90d6bf186176d118538b83ffa597c",
+        "model_id": "tfidf_linear_svm",
+        "registry_version": "v0015",
+        "run_id": "a81ba79d-eaea-4b2a-aac8-c5f837afd048"
+      },
+      "heldout_identity_sha256": "32b07fb4ef2b55b289ee400876fdf0a525f6b71ac447e9e67190f6dcd5904af5",
+      "model_load_duration_seconds": 0.27047654800026066,
+      "selected_model_id": "tfidf_linear_svm",
+      "selected_registry_version": "v0015",
+      "selected_run_id": "a81ba79d-eaea-4b2a-aac8-c5f837afd048",
+      "stage": "completed",
+      "started_at_utc": "2026-12-13T00:34:54.387569+00:00",
+      "status": "COMPLETED",
+      "test_access_started": true,
+      "test_access_started_at_utc": "2026-12-13T00:34:54.672959+00:00",
+      "test_manifest_sha256": "86040d2ddd3f1085c0dccbd93d653ace122f202969ce0e43288c70dfb72cae70",
+      "test_subset_count": 700,
+      "validation_aggregates": {
+        "lightweight_huggingface": {
+          "accuracy": {
+            "mean": 0.9994999999999999,
+            "std": 0.000456435464587649
+          },
+          "latency_per_document_ms": {
+            "mean": 5.86988139,
+            "std": 0.3215072055368243
+          },
+          "macro_f1": {
+            "mean": 0.9994999944443828,
+            "std": 0.0004564405361491551
+          },
+          "precision_macro": {
+            "mean": 0.9995033112582782,
+            "std": 0.00045341271316651536
+          },
+          "recall_macro": {
+            "mean": 0.9994999999999999,
+            "std": 0.000456435464587649
+          }
+        },
+        "majority_class": {
+          "accuracy": {
+            "mean": 0.125,
+            "std": 0.0
+          },
+          "latency_per_document_ms": {
+            "mean": 0.0053206799999999995,
+            "std": 0.001579861176100609
+          },
+          "macro_f1": {
+            "mean": 0.027777777777777776,
+            "std": 0.0
+          },
+          "precision_macro": {
+            "mean": 0.015625,
+            "std": 0.0
+          },
+          "recall_macro": {
+            "mean": 0.125,
+            "std": 0.0
+          }
+        },
+        "tfidf_linear_svm": {
+          "accuracy": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "latency_per_document_ms": {
+            "mean": 3.4026013699999997,
+            "std": 0.25675168329753095
+          },
+          "macro_f1": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "precision_macro": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "recall_macro": {
+            "mean": 1.0,
+            "std": 0.0
+          }
+        },
+        "tfidf_logistic_regression": {
+          "accuracy": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "latency_per_document_ms": {
+            "mean": 3.8974055599999993,
+            "std": 0.7454611444339598
+          },
+          "macro_f1": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "precision_macro": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "recall_macro": {
+            "mean": 1.0,
+            "std": 0.0
+          }
+        }
+      },
+      "validation_campaign_path": "campaigns/phase25-model-training-01.json",
+      "validation_campaign_sha256": "ca9f7158c1656d314b4a4ab47228885db1d90d6bf186176d118538b83ffa597c",
+      "validation_macro_f1_means": {
+        "lightweight_huggingface": 0.9994999944443828,
+        "majority_class": 0.027777777777777776,
+        "tfidf_linear_svm": 1.0,
+        "tfidf_logistic_regression": 1.0
+      },
+      "validation_results": {
+        "lightweight_huggingface": [
+          {
+            "metrics": {
+              "accuracy": 0.9991666666666666,
+              "latency_per_document_ms": 6.2747929,
+              "macro_f1": 0.9991666574073045,
+              "precision_macro": 0.9991721854304636,
+              "recall_macro": 0.9991666666666666
+            },
+            "registry_version": "v0016",
+            "run_id": "71145701-eca1-4422-8b80-975afb264d02",
+            "seed": 17
+          },
+          {
+            "metrics": {
+              "accuracy": 0.9991666666666666,
+              "latency_per_document_ms": 5.7874516,
+              "macro_f1": 0.9991666574073046,
+              "precision_macro": 0.9991721854304636,
+              "recall_macro": 0.9991666666666666
+            },
+            "registry_version": "v0017",
+            "run_id": "3fbf1af4-07dd-4138-a9ae-de1f1bcefc38",
+            "seed": 42
+          },
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 5.422077300000001,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0018",
+            "run_id": "c343cf48-992b-420a-b66c-4d421e06792a",
+            "seed": 73
+          },
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 6.06357345,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0019",
+            "run_id": "3ce68a77-1aaa-4f43-b9a9-5c3865619c13",
+            "seed": 101
+          },
+          {
+            "metrics": {
+              "accuracy": 0.9991666666666666,
+              "latency_per_document_ms": 5.801511699999999,
+              "macro_f1": 0.9991666574073045,
+              "precision_macro": 0.9991721854304636,
+              "recall_macro": 0.9991666666666666
+            },
+            "registry_version": "v0020",
+            "run_id": "ef41c10a-d114-4a8f-a1df-fb3dd12d11ab",
+            "seed": 2025
+          }
+        ],
+        "majority_class": [
+          {
+            "metrics": {
+              "accuracy": 0.125,
+              "latency_per_document_ms": 0.00601245,
+              "macro_f1": 0.027777777777777776,
+              "precision_macro": 0.015625,
+              "recall_macro": 0.125
+            },
+            "registry_version": "v0001",
+            "run_id": "b64ed1c6-4294-4c41-926f-d06360d9d129",
+            "seed": 17
+          },
+          {
+            "metrics": {
+              "accuracy": 0.125,
+              "latency_per_document_ms": 0.006763,
+              "macro_f1": 0.027777777777777776,
+              "precision_macro": 0.015625,
+              "recall_macro": 0.125
+            },
+            "registry_version": "v0002",
+            "run_id": "fa538da5-4edd-4e14-a9c7-5948630b2a5b",
+            "seed": 42
+          },
+          {
+            "metrics": {
+              "accuracy": 0.125,
+              "latency_per_document_ms": 0.006592499999999999,
+              "macro_f1": 0.027777777777777776,
+              "precision_macro": 0.015625,
+              "recall_macro": 0.125
+            },
+            "registry_version": "v0003",
+            "run_id": "23d5e3dc-f976-4652-b9c9-9a5a10857148",
+            "seed": 73
+          },
+          {
+            "metrics": {
+              "accuracy": 0.125,
+              "latency_per_document_ms": 0.0035570000000000003,
+              "macro_f1": 0.027777777777777776,
+              "precision_macro": 0.015625,
+              "recall_macro": 0.125
+            },
+            "registry_version": "v0004",
+            "run_id": "b1ca69ba-7208-486f-a024-7a94a8fcc149",
+            "seed": 101
+          },
+          {
+            "metrics": {
+              "accuracy": 0.125,
+              "latency_per_document_ms": 0.0036784499999999993,
+              "macro_f1": 0.027777777777777776,
+              "precision_macro": 0.015625,
+              "recall_macro": 0.125
+            },
+            "registry_version": "v0005",
+            "run_id": "5ed594a0-59bf-48a4-a60a-601e762cc7f2",
+            "seed": 2025
+          }
+        ],
+        "tfidf_linear_svm": [
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 3.5028340499999997,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0011",
+            "run_id": "94fc7539-271b-46b0-9d89-5ff2d76b7495",
+            "seed": 17
+          },
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 3.7287311999999995,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0012",
+            "run_id": "37185799-f56f-4f9d-9b6f-2beb5e68e025",
+            "seed": 42
+          },
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 3.1705977499999998,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0013",
+            "run_id": "74bbd2a9-cea7-4898-99c1-ce59d532a8e7",
+            "seed": 73
+          },
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 3.498508799999999,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0014",
+            "run_id": "116e7b98-2c69-4070-a6cc-3b9a69ce24e8",
+            "seed": 101
+          },
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 3.11233505,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0015",
+            "run_id": "a81ba79d-eaea-4b2a-aac8-c5f837afd048",
+            "seed": 2025
+          }
+        ],
+        "tfidf_logistic_regression": [
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 4.097855199999999,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0006",
+            "run_id": "93cf7b97-3d27-4560-a778-a03255a6997d",
+            "seed": 17
+          },
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 3.0437385499999996,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0007",
+            "run_id": "1e82928e-2c6c-4c4a-b276-15c2028de01a",
+            "seed": 42
+          },
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 4.3061979999999975,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0008",
+            "run_id": "e3223588-004a-4e4f-b6ba-1aba6873e978",
+            "seed": 73
+          },
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 3.226857399999999,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0009",
+            "run_id": "48cb32bf-6682-4bd7-9d35-3ca61c683d1e",
+            "seed": 101
+          },
+          {
+            "metrics": {
+              "accuracy": 1.0,
+              "latency_per_document_ms": 4.81237865,
+              "macro_f1": 1.0,
+              "precision_macro": 1.0,
+              "recall_macro": 1.0
+            },
+            "registry_version": "v0010",
+            "run_id": "ba4788bd-a379-4345-ad72-dbe9483c5ccc",
+            "seed": 2025
+          }
+        ]
+      }
+    }
+  ],
+  "identity": {
+    "categories": [
+      "credit_note",
+      "invoice",
+      "packing_slip",
+      "purchase_order",
+      "quote",
+      "receipt",
+      "shipping_order"
+    ],
+    "coverage": "7_of_8",
+    "dataset_repository": "AyoubChLin/Company-document-dataset-v2",
+    "dataset_revision": "0e9f5198e7e09f858834e544f96ec12436fdbb5e",
+    "full_eight_category_evaluation": false,
+    "issuer_column": "company",
+    "label_column": "document_type",
+    "language_column": "locale",
+    "language_value": "en",
+    "official_partition": "test",
+    "omitted_categories": [
+      "work_order"
+    ],
+    "preserve_official_issuer_splits": true,
+    "protocol_id": "revised_seven_category_english_test_v1",
+    "quota_per_category": 100,
+    "sample_count": 700,
+    "sampling_policy_version": "sha256_seed_doc_id_v1",
+    "sampling_seed": 42,
+    "split_column": "split",
+    "text_column": "file_content"
+  },
+  "identity_sha256": "32b07fb4ef2b55b289ee400876fdf0a525f6b71ac447e9e67190f6dcd5904af5",
+  "record_sha256": "5df45dde5d0d842832dc1de0402326e7deef7037730e33ba370c1ea42ed3650d",
+  "schema_version": 1,
+  "status": "COMPLETED"
+}

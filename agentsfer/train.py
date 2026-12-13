@@ -26,6 +26,7 @@ from agentsfer.evaluate import (
     evaluate_model,
     heldout_evaluation_identity,
     recover_completed_final_report,
+    revised_seven_category_evaluation_identity,
 )
 from agentsfer.registry import VersionedModelRegistry
 from agentsfer.tracking import (
@@ -483,11 +484,16 @@ def _evaluate_campaign(
     registry: VersionedModelRegistry,
     cards: ModelCardGenerator,
     reports_dir: Path,
+    identity=None,
+    test_loader=None,
+    classes: Sequence[str] | None = None,
+    permitted_prediction_labels: Sequence[str] | None = None,
 ) -> EvaluationSummary:
+    evaluation_classes = tuple(classes or config.dataset.categories)
     return FinalEvaluationCampaign(
         campaign_id,
         reports_dir,
-        heldout_evaluation_identity(config),
+        identity or heldout_evaluation_identity(config),
     ).evaluate_final(
         campaign_store=ValidationCampaignStore(reports_dir),
         config=config,
@@ -496,8 +502,9 @@ def _evaluate_campaign(
         cards=cards,
         dataset_fingerprint=data.dataset_fingerprint,
         adapters=dict(adapters),
-        test_loader=data.load_test,
-        classes=config.dataset.categories,
+        test_loader=test_loader or data.load_test,
+        classes=evaluation_classes,
+        permitted_prediction_labels=permitted_prediction_labels,
         warmup_runs=config.evaluation.warmup_runs,
         excluded_issuers=data.development_issuers,
         excluded_document_ids=data.development_document_ids,
@@ -544,6 +551,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     modes.add_argument("--validation-only", action="store_true")
     modes.add_argument("--final-evaluation", action="store_true")
     modes.add_argument("--end-to-end", action="store_true")
+    modes.add_argument("--revised-seven-category-evaluation", action="store_true")
     modes.add_argument("--recover-cards", action="store_true")
     modes.add_argument("--recover-final-report", action="store_true")
     args = parser.parse_args(argv)
@@ -594,6 +602,35 @@ def main(argv: Sequence[str] | None = None) -> int:
             reports_dir=reports_dir,
         )
         output = {"campaign_id": args.campaign_id, "final_evaluation": summary.to_dict()}
+    elif args.revised_seven_category_evaluation:
+        from agentsfer.data import REVISED_SEVEN_CATEGORY_LABELS, build_revised_seven_category_test
+
+        data = _load_training_data(config)
+        adapters = load_default_adapters(config)
+        summary = _evaluate_campaign(
+            campaign_id=args.campaign_id,
+            config=config,
+            data=data,
+            adapters=adapters,
+            tracker=tracker,
+            registry=registry,
+            cards=cards,
+            reports_dir=reports_dir,
+            identity=revised_seven_category_evaluation_identity(config),
+            test_loader=lambda: build_revised_seven_category_test(
+                config, data, config.project.random_seed
+            ),
+            classes=REVISED_SEVEN_CATEGORY_LABELS,
+            permitted_prediction_labels=config.dataset.categories,
+        )
+        output = {
+            "campaign_id": args.campaign_id,
+            "protocol_id": "revised_seven_category_english_test_v1",
+            "category_coverage": "7_of_8",
+            "sample_count": summary.sample_count,
+            "full_eight_category_evaluation": False,
+            "final_evaluation": summary.to_dict(),
+        }
     else:
         data = _load_training_data(config)
         adapters = load_default_adapters(config)

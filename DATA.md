@@ -1,6 +1,23 @@
 # Data card: Agentsfer Business Document Classification
 
-> **Status:** Phase 24 reproduced the 6,000-record training and 1,200-record validation subsets from the pinned revision, twice, with matching selected records and fingerprint. Aggregate verification is in [reports/dataset_reproducibility.json](reports/dataset_reproducibility.json). No held-out records were accessed. Historical Phase 23 classical run and analysis claims remain reported, not independently verified; see the [Phase 23 evidence inventory](reports/classical-evidence/README.md).
+The frozen TF-IDF Linear SVM (`v0015`) classified all 700 held-out English documents correctly across seven of eight categories. Accuracy, Macro F1, macro precision and macro recall were each **1.0**, with zero incorrect predictions and CPU batch-one p95 latency of **3.46795535 ms**. The official test split contained no English `work_order` documents. The classifier retained all eight outputs, but the result cannot establish performance on work orders or real business documents. See [final metrics](reports/final.json).
+
+[Agentsfer on Hugging Face Spaces](https://huggingface.co/spaces/mmatthewkaya/agentsfer-document-classification) runs on CPU Basic. Use synthetic examples only. The app can predict `work_order` even though the English test subset has no examples of that label.
+
+[Local verification](reports/app_check.txt) records startup with `v0015`, HTTP 200, an `invoice` suggestion and distinct messages for empty and non-string input.
+
+## Final holdout limitation and recovery protocol
+
+On 2026-12-12, the authorized final-evaluation attempt failed during test acquisition. Metadata-only counts from the cached projected test shards show that the pinned `work_order` test partition has 5,691 rows and zero `locale=en` rows; all 5,691 are `fr`. Each of the other seven configured categories has at least 1,000 English test rows. This is a source-availability limitation. The investigation read only `document_type`, `split`, and `locale` from held-out shards and did not inspect document text or predictions. The failed attempt is preserved in `reports/final_evaluations/0bd6c9fded7e608ccada0943eb8d2672900c9ec6c76ca81780b2e41d55f2f3eb.json`; its identity is spent under the existing gate and must not be retried or reset.
+
+The public alternatives reviewed so far do not satisfy the frozen eight-class, English-only, 100-per-class requirement:
+
+- [Sinabis 1M synthetic DOCX](https://huggingface.co/datasets/sinabis-group/sinabis-1m-synthetic-docx) is CC BY 4.0 and reports 817,210 English documents overall, but its 55-type taxonomy does not provide the exact eight labels and its published Parquet data is a single training split.
+- [Sinabis 10K synthetic PDF](https://huggingface.co/datasets/sinabis-group/sinabis-10k-synthetic-pdf) is CC BY 4.0 and includes some related types, but not all eight exact labels and has a single training split.
+- [Hyperbots synthetic document classification](https://huggingface.co/datasets/hyperbots-inc/synthetic-doc-classification) is CC BY 4.0, but contains 248 pages total (eight per class), below the required quota.
+- [CompanyDocuments v1](https://huggingface.co/datasets/AyoubChLin/CompanyDocuments) is Apache-2.0 and English, but has only four document categories and a train-only split.
+
+**Revised protocol:** `revised_seven_category_english_test_v1` covers the seven categories with English rows in the pinned official test split: `credit_note`, `invoice`, `packing_slip`, `purchase_order`, `quote`, `receipt`, and `shipping_order`. It samples 100 per category (700 total), with seed 42 and the existing `sha256_seed_doc_id_v1` policy. The classifier and original eight-category validation selection remain unchanged. `work_order` is excluded from this protocol because its English test availability is zero; its generalization is unverified. This is explicitly a seven-of-eight category evaluation, not a full eight-category result. A separate held-out identity (`32b07fb4ef2b55b289ee400876fdf0a525f6b71ac447e9e67190f6dcd5904af5`) preserves the failed original ledger. The protocol checks issuer, document-ID, and normalized exact-text separation from development before scoring, and treats any prediction of the excluded `work_order` label as an incorrect prediction. The pre-registered methodology and results are in [the revised evaluation report](reports/revised-seven-category-evaluation.md).
 
 ## Phase 24 dataset reproducibility verification
 
@@ -24,7 +41,7 @@ There were zero cross-partition duplicate document IDs, normalized exact-text ma
 | Previously reported | `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84` |
 | Result | MATCH |
 
-The current Codespace retains the 73 projected training/validation Parquet shards (80,076,890 bytes) in a revision-keyed cache outside the repository. Set `AGENTSFER_DATA_CACHE` to that same external cache root when running the existing pipeline again. The absolute machine path is intentionally not stored in this repository. No test partition file was downloaded or opened. No model training was performed.
+The current Codespace retains the 73 projected training/validation Parquet shards (80,076,890 bytes) in a revision-keyed cache outside the repository. Set `AGENTSFER_DATA_CACHE` to that same external cache root when running the existing pipeline again. The absolute machine path is intentionally not stored in this repository. Phase 24 did not download or open a test partition file. No model training was performed.
 
 ### Label-count and licensing metadata review
 
@@ -121,7 +138,7 @@ Every selected category satisfied the required training and validation sampling 
 
 The development subset was constructed using deterministic sampling with seed 42 while preserving the official issuer-held-out partition assignments.
 
-| Category | Sampled train | Sampled validation | Planned test |
+| Category | Sampled train | Sampled validation | Scored test |
 |---|---:|---:|---:|
 | credit_note | 750 | 150 | 100 |
 | invoice | 750 | 150 | 100 |
@@ -130,12 +147,12 @@ The development subset was constructed using deterministic sampling with seed 42
 | quote | 750 | 150 | 100 |
 | receipt | 750 | 150 | 100 |
 | shipping_order | 750 | 150 | 100 |
-| work_order | 750 | 150 | 100 |
-| **Total** | **6,000** | **1,200** | **800** |
+| work_order | 750 | 150 | 0 |
+| **Total** | **6,000** | **1,200** | **700** |
 
 The verified development subset contains 7,200 documents. Each category represents 12.5% of its respective development partition.
 
-The planned complete experimental dataset contains 8,000 documents, subject to successful held-out test acquisition and quota verification after final model selection.
+The three partitions contributed 7,900 documents in total.
 
 The test loader was not invoked during development dataset construction or quality assessment.
 
@@ -149,7 +166,7 @@ The dataset sampling policy is defined as follows:
 - Sampling seed: 42.
 - Training quota: 750 documents per category.
 - Validation quota: 150 documents per category.
-- Planned test quota: 100 documents per category.
+- Scored test quota: 100 documents per category.
 - Sampling method: deterministic SHA-256 ranking using the sampling seed and document identifier.
 - Partition policy: preserve official train, validation, and test assignments.
 - Feature policy: use only `file_content` as model input.
@@ -277,7 +294,7 @@ All twelve development quality checks passed.
 
 The results apply to the sampled 7,200-document development subset and do not establish the absence of every possible leakage mechanism across the entire source corpus.
 
-The lazy final-evaluation loader also checks the acquired test subset against the development partitions before returning it to evaluation: issuer overlap, document ID overlap, and normalized exact-text overlap are rejected. The text check hashes NFKC-normalized, case-folded text with whitespace collapsed; error messages report overlap counts rather than document text. This is implemented protection, not a completed held-out quality result: the test subset remains unacquired, so no test overlap outcome is claimed here.
+The lazy final-evaluation loader also checks the acquired test subset against the development partitions before returning it to evaluation: issuer overlap, document ID overlap, and normalized exact-text overlap are rejected. The text check hashes NFKC-normalized, case-folded text with whitespace collapsed; error messages report overlap counts rather than document text. The revised 700-document subset passed these checks before scoring.
 
 ### Issuer and source separation
 
@@ -484,14 +501,8 @@ The following items remain pending:
 - Team review of completed title-masked ablation and challenging-case findings.
 - Further investigation of highly similar development documents where practical.
 - Verification of underlying source-record independence where reliable identifiers are available.
-- Held-out test acquisition after final model selection.
-- Held-out test English quota verification.
-- Held-out test schema, quality, and cross-partition leakage checks.
-- Final test manifest and fingerprint evidence.
-- Final model performance evaluation and error analysis.
 - Review of source-license redistribution obligations.
-
-No held-out test performance is claimed in this data card.
+- The selected model produced zero validation and test errors, limiting direct error analysis.
 
 ## Bias and privacy
 
@@ -542,7 +553,7 @@ The fingerprint does not require access to held-out test records and remains ind
 
 Raw document identifiers and underlying document text are not included in public reports.
 
-A separate final test manifest and associated fingerprint evidence will be generated after final model selection and successful held-out test acquisition.
+The [final report](reports/final.json) records test manifest SHA-256 `86040d2ddd3f1085c0dccbd93d653ace122f202969ce0e43288c70dfb72cae70`.
 
 ## Confidentiality statement
 

@@ -1,0 +1,49 @@
+{
+  "attempts": [
+    {
+      "attempt_id": "76a13e46342e41158daa5b8a4c56f4f4",
+      "authorized_at_utc": "2026-12-12T23:58:23.644021+00:00",
+      "campaign_id": "phase25-model-training-01",
+      "failed_at_utc": "2026-12-12T23:59:05.669283+00:00",
+      "failure_stage": "test_acquisition_started",
+      "failure_type": "ValueError",
+      "selected_model_id": "tfidf_linear_svm",
+      "selected_registry_version": "v0015",
+      "selected_run_id": "a81ba79d-eaea-4b2a-aac8-c5f837afd048",
+      "stage": "failure_after_test_access",
+      "status": "FAILED_AFTER_ACCESS",
+      "test_access_started": true,
+      "test_access_started_at_utc": "2026-12-12T23:58:23.878304+00:00",
+      "validation_campaign_sha256": "ca9f7158c1656d314b4a4ab47228885db1d90d6bf186176d118538b83ffa597c"
+    }
+  ],
+  "identity": {
+    "categories": [
+      "credit_note",
+      "invoice",
+      "packing_slip",
+      "purchase_order",
+      "quote",
+      "receipt",
+      "shipping_order",
+      "work_order"
+    ],
+    "dataset_repository": "AyoubChLin/Company-document-dataset-v2",
+    "dataset_revision": "0e9f5198e7e09f858834e544f96ec12436fdbb5e",
+    "issuer_column": "company",
+    "label_column": "document_type",
+    "language_column": "locale",
+    "language_value": "en",
+    "official_partition": "test",
+    "preserve_official_issuer_splits": true,
+    "quota_per_category": 100,
+    "sampling_policy_version": "sha256_seed_doc_id_v1",
+    "sampling_seed": 42,
+    "split_column": "split",
+    "text_column": "file_content"
+  },
+  "identity_sha256": "0bd6c9fded7e608ccada0943eb8d2672900c9ec6c76ca81780b2e41d55f2f3eb",
+  "record_sha256": "c857c03e24076bbd974a2007b9118abd36d30fb02cfb5113cbe56067bf2c8150",
+  "schema_version": 1,
+  "status": "FAILED_AFTER_ACCESS"
+}

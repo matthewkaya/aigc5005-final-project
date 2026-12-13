@@ -1,10 +1,12 @@
 # Agentsfer Business Document Classification: technical report
 
-> **Status:** The configured validation campaign completed 20 runs across four candidates and five seeds. Its checksummed evidence selected TF-IDF Linear SVM, registry version `v0015`, for the development prototype. The selected and comparison artifacts are preserved locally outside Git; run metadata, checksums, campaign evidence, and cards are included in this repository. The held-out evaluation, production registration, and deployment remain pending. Ibrahim Gebrel’s earlier classical experiment records are still unavailable and unverified; these new runs are independent reproductions, not verification of those historical records. See the [Phase 23 evidence inventory](reports/classical-evidence/README.md) and [campaign comparison evidence](reports/model_comparison.json).
+## Final feasibility verdict
 
-## Summary
+The results support feasibility for human-reviewed classification on the seven covered synthetic categories. The model met the 0.85 Macro F1 and five-second latency thresholds. The original eight-category coverage and review of ten incorrect validation predictions remain unmet.
 
-This capstone feasibility prototype classifies extracted English business-document text into eight categories and suggests a label for human review. It is one proposed component of Agentsfer's AI Second Brain, not a complete routing product. The dataset is synthetic. Reported classical validation results are unusually high and remain subject to source/template similarity and synthetic-generation limitations. A validation-based project candidate is frozen and CPU batch-one latency was measured by the campaign. There is no final held-out result, so no overall feasibility verdict is assigned.
+The frozen TF-IDF Linear SVM (`v0015`) classified all 700 held-out English documents correctly across seven of eight categories. Accuracy, Macro F1, macro precision and macro recall were each **1.0**, with zero incorrect predictions and CPU batch-one p95 latency of **3.46795535 ms**. The official test split contained no English `work_order` documents. The classifier retained all eight outputs, but the result cannot establish performance on work orders or real business documents.
+
+The [revised protocol](reports/revised-seven-category-evaluation.md) used 100 documents per covered category after the original attempt stopped before scoring. The model and selection remained unchanged. The [final confusion matrix](reports/final.json) has seven actual labels and eight prediction columns. Each covered class has 100 correct predictions and no document was predicted as `work_order`. The [attempt ledgers](reports/final_evaluations/) preserve both outcomes.
 
 ## Problem and capstone link
 
@@ -16,7 +18,7 @@ The repository implements a proposed Agentsfer ingestion capability: extracted t
 
 See [DATA.md](DATA.md) for the data card, detailed quality assessments, and source citations. The selected dataset is `AyoubChLin/Company-document-dataset-v2`, pinned to revision `0e9f5198e7e09f858834e544f96ec12436fdbb5e`. The Hub declares Apache-2.0 for generated documents; source databases have separate licenses whose redistribution obligations remain under review. Pinned metadata reports 255,840 train, 46,424 validation, and 46,268 test rows across selected category configuration views before English filtering. These are configuration-view counts, not unique corpus counts to add to `all`.
 
-Phase 24 reproduced the configured development data from the pinned revision using the existing pipeline: 6,000 training and 1,200 validation records, 750 and 150 per category, sampling seed 42. Two loads selected identical records and returned fingerprint `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84`, matching the prior report. The sampled partitions had no missing/empty text, duplicate IDs, within-split normalized exact-text duplicates, cross-partition exact-text or ID overlap, or shared issuers. The aggregate verification is in [reports/dataset_reproducibility.json](reports/dataset_reproducibility.json). No held-out records were accessed. This verifies the development sampling result; it does not reproduce the historical classical training runs or their analysis outputs.
+Phase 24 reproduced the configured development data from the pinned revision using the existing pipeline: 6,000 training and 1,200 validation records, 750 and 150 per category, sampling seed 42. Two loads selected identical records and returned fingerprint `834357c8aa1ffaea7284441f5979f9f077dc3918be3140d3b5ae89d721ba4a84`, matching the prior report. The sampled partitions had no missing/empty text, duplicate IDs, within-split normalized exact-text duplicates, cross-partition exact-text or ID overlap, or shared issuers. The aggregate verification is in [reports/dataset_reproducibility.json](reports/dataset_reproducibility.json). Phase 24 itself did not access held-out records. A later final-evaluation attempt partially acquired the first seven categories and failed on `work_order` before scoring; the failure and revised scope are documented in the separate ledgers and [revised evaluation report](reports/revised-seven-category-evaluation.md). This does not reproduce the historical classical training runs or their analysis outputs.
 
 The pinned dataset card lists 13 document-type configurations, of which the project selects eight. An earlier viewer count of nine could not be reproduced from the pinned card, and the original viewer response is unavailable, so the reason for that display difference is undetermined. The card declares Apache-2.0 for code/generated documents and lists distinct upstream licenses for source databases; source-specific redistribution obligations remain under review. See [DATA.md](DATA.md) for the metadata and limitations.
 
@@ -32,7 +34,7 @@ Campaign `phase25-model-training-01` completed on source revision `6deea2b8485e3
 
 The initial `python -m agentsfer.train` invocation encountered a duplicate-module class-identity error before training started. The same existing `main()` workflow was then run through the canonical imported module. After the campaign, the loader was narrowly updated to normalize an API-compatible `TrainingData` object through its validated contract; a synthetic regression test covers this entry-point case. This post-campaign correction does not change the code revision or behavior used for the recorded experiments.
 
-The validation CPU latency is the measured batch-one p95 for each run over the validation examples, including the model prediction path implemented by the evaluator. Training duration is wall-clock fit time. Mean and standard deviation below are across the five seeds (sample standard deviation). Artifact sizes describe the saved local candidate bundles; no model binaries are committed.
+The validation CPU latency is the measured batch-one p95 for each run over the validation examples, including the model prediction path implemented by the evaluator. Training duration is wall-clock fit time. Mean and standard deviation below are across the five seeds (sample standard deviation). Artifact sizes describe the saved local candidate bundles; only the selected bundle is committed.
 
 ### Candidate comparison
 
@@ -86,37 +88,25 @@ The newly reproduced majority and TF-IDF means match the numbers in the earlier 
 
 Logistic Regression `predict_proba` values have no additional calibration. Linear SVM scores are softmax-normalized decision scores, not calibrated probabilities. BERT softmax scores have no post-training calibration. None should be presented as reliable real-world confidence probabilities.
 
-The original criteria remain unchanged: mean validation Macro F1 ≥0.85, final held-out Macro F1 ≥0.85, CPU batch-one p95 below 5 seconds per document, split/leakage safeguards, and review of at least ten actual incorrect predictions with two evidence-backed findings. The non-baseline candidates pass the validation Macro F1 target, and observed campaign validation latency is far below the latency limit. Development split controls were verified in Phase 24. The actual-error review criterion remains incomplete for representative non-baseline error analysis, and the held-out criterion is unmeasured. Perfect performance on this synthetic subset does not establish generalization to real commercial documents, unseen issuers, or unseen templates; no overall feasibility verdict is assigned.
+The original criteria remain unchanged: mean validation Macro F1 ≥0.85, final held-out Macro F1 ≥0.85, CPU batch-one p95 below 5 seconds per document, split/leakage safeguards, and review of at least ten actual incorrect predictions with two evidence-backed findings. The non-baseline candidates pass the validation Macro F1 target, and observed campaign validation latency is far below the latency limit. Development split controls were verified in Phase 24. The revised test subset passed the issuer, ID and normalized exact-text separation checks. Low-margin correct cases cannot satisfy the ten-error review criterion.
 
-BERT used `google/bert_uncased_L-2_H-128_A-2` and tokenizer at pinned revision `30b0a37ccaaa32f332884b96992754e246e48c5f`. Software versions and hyperparameters are recorded in the run-level evidence. All 20 verified model bundles remain in the local external registry directory configured for this workspace; registry binaries are intentionally excluded from Git. To access these bundles in the same workspace, retain the configured `AGENTSFER__REGISTRY__DIRECTORY` value. The checked-in cards, run records, and checksums do not substitute for the actual artifact bytes.
-
-## Implementation and experiment status
-
-- **Completed:** data reproducibility; configured 20-run validation campaign; all four candidates across five seeds; checksummed tracker and registry evidence; model cards; validation-based frozen selection; and CPU batch-one validation latency measurement.
-- **Historical classical evidence:** Ibrahim’s earlier 15-run summaries and associated masking/confidence analysis remain reported but unverified because original run records are unavailable. The new classical runs are independently reproduced records.
-- **Pending:** one separately authorized held-out evaluation, final report and feasibility verdict; production model registration; application startup/deployment validation; and any real-document or issuer/template generalization study.
-- **Deployment:** the Gradio application is implemented but not deployed. No production model is registered, no `reports/app_check.txt` startup evidence exists, and no Hugging Face Space has been created.
+BERT used `google/bert_uncased_L-2_H-128_A-2` and tokenizer at pinned revision `30b0a37ccaaa32f332884b96992754e246e48c5f`. Software versions and hyperparameters are recorded in the run-level evidence. The submission includes the [selected bundle](registry/v0015/) and [model card](registry/model_cards/v0015.md). The other candidate bundles remain outside Git.
 
 ## Deployment
 
-**Implemented, not deployed.** The `app.py` Gradio entry point uses the integrity-verified predictor and requires an explicit model version and registry location. The application warns against confidential document uploads and does not persist or log submitted text in application code. Deployment still requires a trusted registered model artifact, explicit runtime configuration, CPU compatibility/startup validation, a privacy review of the hosting platform, and deployment evidence. The planned local fallback is `reports/app_check.txt`, containing the startup line, one successful prediction, and two meaningful error cases; this evidence is pending. Paid hosting and paid inference are prohibited by project scope.
+The team uploaded all 22 files to [Agentsfer on Hugging Face Spaces](https://huggingface.co/spaces/mmatthewkaya/agentsfer-document-classification). The Gradio Space reached `RUNNING` on `cpu-basic` after an earlier HTTP 402 response. The public app serves the frozen eight-label model and discloses the lack of held-out English work orders.
+
+[Local verification](reports/app_check.txt) records startup with `v0015`, HTTP 200, an `invoice` suggestion and distinct messages for empty and non-string input. See the [local launch instructions](README.md#local-gradio-deployment). Confidential uploads and paid hosting are outside project scope.
 
 ## Risks and limitations
 
 | Risk | Evidence/status | Mitigation or fallback | Owner |
 |---|---|---|---|
-| English quota shortfall or Hub HTTP 429 | Development quotas passed; held-out test is unacquired. | Use pinned data and bounded retry; report any held-out quota shortfall without changing targets. | Ibrahim |
+| English quota shortfall | No English work orders in the official test split. | Restrict conclusions to the seven tested categories. | Ibrahim |
 | Template/source-record similarity | Development checks found no sampled issuer, ID, or exact-text overlap; near-duplicate and source/template assessments show residual similarity and shared attributes. | Keep audit metadata out of features, review challenging examples, and limit claims to the synthetic subset. | Ibrahim |
 | Synthetic-data domain gap and privacy-shaped fields | Publisher describes generated data based on sample databases; this does not establish operational validity or privacy safety. | Use only for academic feasibility and human review. Prohibit confidential uploads; real use requires an approved de-identified pilot. | Team |
 | Synthetic-domain generalization | TF-IDF models are perfect and BERT is near-perfect on the fixed synthetic validation split; these results do not establish real-business performance. | Preserve the held-out gate and report the synthetic-data, issuer, and template limitations. | Team |
-| Hosting or artifact readiness | App code exists, but no project model is registered or deployed; host eligibility is unverified. | Produce reviewed model evidence and local startup check before deciding on a public Space; retain the documented local fallback. | Stebin |
-
-## Plan for the capstone
-
-1. **Ibrahim's completed contributions:** pinned development acquisition, quota checks, deterministic sampling, leakage assessments, text features, classical models, and DATA.md. Held-out test acquisition remains deferred.
-2. **Stebin's implemented contributions:** pretrained adapter, versioned prediction interface, Gradio app, and deployment configuration. The configured pretrained candidate was trained in the Phase 25–26 validation campaign; deployment validation remains pending.
-3. **Integration and evaluation:** the unified campaign, tracker records, registry checks, model cards, and frozen development selection are complete. One separately authorized held-out evaluation and final feasibility report remain pending.
-4. **Team results work:** review the reproduced run evidence and documented historical limitations, preserve the held-out gate, and assess real-world domain limitations without tuning on the held-out set.
+| Hosting | The Space reached RUNNING on CPU Basic. | Local launch instructions remain available if the Space is offline. | Stebin |
 
 ## Team and sources
 
